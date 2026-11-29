@@ -16,7 +16,8 @@ export interface Stats {
 export interface Options {
   allowIps?: string[];
   blockIps?: string[];
-  trustProxy?: boolean;
+  /** Number of proxies in front of the app (true = 1); the client IP is read from X-Forwarded-For. */
+  trustProxy?: boolean | number;
   userAgents?: boolean | { block?: string[]; allow?: string[] };
   rateLimit?: false | { limit?: number; windowMs?: number };
   requireBrowserHeaders?: boolean;
@@ -37,7 +38,7 @@ export interface BotDefector {
 }
 
 export function botDefector(options?: Options): BotDefector;
-export function clientIp(req: IncomingMessage, trustProxy?: boolean): string;
+export function clientIp(req: IncomingMessage, trustProxy?: boolean | number): string;
 export function checkUserAgent(
   ua: string | undefined,
   lists?: { block?: string[]; allow?: string[] },
