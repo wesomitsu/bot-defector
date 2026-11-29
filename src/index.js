@@ -9,10 +9,14 @@ export { loadIpList, parseIpList } from './list.js';
 
 // The client IP. Only reads X-Forwarded-For when trustProxy is on, because
 // anyone can send that header when there's no proxy in front of you.
+// trustProxy is the number of proxies in front of you (true = 1). Each proxy
+// appends the address it saw, so the client is that many entries from the
+// right; anything further left was sent by the client and can be faked.
 export function clientIp(req, trustProxy = false) {
-  if (trustProxy) {
-    const forwarded = req.headers?.['x-forwarded-for'];
-    if (forwarded) return String(forwarded).split(',')[0].trim();
+  const hops = trustProxy === true ? 1 : Number(trustProxy) || 0;
+  if (hops > 0) {
+    const list = String(req.headers?.['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (list.length) return list[Math.max(0, list.length - hops)];
   }
   return req.socket?.remoteAddress ?? '';
 }

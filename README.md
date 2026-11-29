@@ -43,7 +43,7 @@ See [`examples/server.js`](examples/server.js) for a runnable version.
 botDefector({
   allowIps: ['10.0.0.0/8'],          // never blocked (your office, monitoring)
   blockIps: ['203.0.113.0/24'],      // always blocked
-  trustProxy: false,                 // true if you're behind Nginx, Cloudflare, a load balancer...
+  trustProxy: false,                 // true (or the number of proxies) behind Nginx, Cloudflare, a load balancer...
   userAgents: true,                  // false to skip, or { block: [...], allow: [...] } to use your own lists
   rateLimit: { limit: 120, windowMs: 60_000 }, // false to turn off
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
@@ -95,6 +95,12 @@ If your site runs behind Nginx, Cloudflare or a load balancer, every request
 looks like it comes from the proxy. Set `trustProxy: true` so the client IP is
 read from `X-Forwarded-For`. Only do this behind a proxy you control, because
 anyone can send that header otherwise.
+
+Each proxy adds the address it saw to the end of `X-Forwarded-For`, and a client
+can put anything before that. So the IP is read from the right: with `true` the
+last entry, and with two proxies in a row (Cloudflare, then Nginx) set
+`trustProxy: 2` to read the second from the right. Entries further left are
+never used, so a faked header can't dodge the rate limit or claim an allowed IP.
 
 ## Limits
 

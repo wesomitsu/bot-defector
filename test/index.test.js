@@ -54,7 +54,19 @@ test('features can be turned off', () => {
 test('only trusts X-Forwarded-For when told to', () => {
   const r = req('127.0.0.1', CHROME, { 'x-forwarded-for': '198.51.100.7, 10.0.0.1' });
   assert.equal(clientIp(r), '127.0.0.1');
-  assert.equal(clientIp(r, true), '198.51.100.7');
+  assert.equal(clientIp(r, true), '10.0.0.1');
+  assert.equal(clientIp(r, 2), '198.51.100.7');
+  assert.equal(clientIp(r, 5), '198.51.100.7');
+  assert.equal(clientIp(req('127.0.0.1'), true), '127.0.0.1');
+});
+
+test('a faked X-Forwarded-For entry can not dodge limits or claim an allowed IP', () => {
+  // The proxy appends the real client (6.6.6.6) after whatever the client sent.
+  const spoofed = (fake) => req('127.0.0.1', CHROME, { 'x-forwarded-for': `${fake}, 6.6.6.6` });
+  const mw = botDefector({ trustProxy: true, allowIps: ['10.0.0.0/8'], rateLimit: { limit: 2, windowMs: 60_000 } });
+  assert.equal(mw.check(spoofed('10.0.0.1')), null);
+  assert.equal(mw.check(spoofed('1.1.1.1')), null);
+  assert.equal(mw.check(spoofed('2.2.2.2'))?.status, 429);
 });
 
 test('a trap path bans the IP for every later request', () => {
