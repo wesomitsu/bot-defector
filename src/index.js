@@ -1,4 +1,4 @@
-import { ipMatcher } from './ip.js';
+import { ipMatcher, parseIp } from './ip.js';
 import { createRateLimiter } from './rate-limit.js';
 import { checkUserAgent } from './user-agent.js';
 
@@ -41,7 +41,20 @@ export function botDefector(options = {}) {
     dryRun = false,
     // (req) => true lets a request through without any check, e.g. a health check.
     skip = null,
+    // IPv6 clients usually get a whole /64, so one person can rotate through
+    // billions of addresses. Bans and the rate limit count the subnet as one
+    // client. false counts every IPv6 address on its own.
+    ipv6Subnet = 64,
   } = options;
+
+  // The key bans and the rate limit use for an IP.
+  function clientKey(ip) {
+    const parsed = parseIp(ip);
+    if (!parsed) return ip;
+    if (parsed.bits === 32 || !ipv6Subnet) return `${parsed.bits}:${parsed.value}`;
+    const shift = BigInt(128 - ipv6Subnet);
+    return `128:${(parsed.value >> shift) << shift}/${ipv6Subnet}`;
+  }
 
   const allowed = ipMatcher(allowIps);
   const blocked = ipMatcher(blockIps);
@@ -59,11 +72,12 @@ export function botDefector(options = {}) {
   function check(req) {
     if (skip?.(req)) return null;
     const ip = clientIp(req, trustProxy);
+    const key = clientKey(ip);
     if (allowed(ip)) return null;
     if (blocked(ip)) return { ip, status: 403, reason: 'blocked IP' };
-    if ((banned.get(ip) ?? 0) > Date.now()) return { ip, status: 403, reason: 'banned' };
+    if ((banned.get(key) ?? 0) > Date.now()) return { ip, status: 403, reason: 'banned' };
     if (trapSet.has(norm(req.url ?? ''))) {
-      banned.set(ip, Date.now() + banMs);
+      banned.set(key, Date.now() + banMs);
       return { ip, status: 403, reason: `trap: ${String(req.url).split('?')[0]}` };
     }
     if (userAgents) {
@@ -75,7 +89,7 @@ export function botDefector(options = {}) {
       if (!ua.reason?.startsWith('allowed agent')) return { ip, status: 403, reason: 'missing browser headers' };
     }
     if (limiter) {
-      const r = limiter.hit(ip);
+      const r = limiter.hit(key);
       if (r.limited) return { ip, status: 429, reason: 'rate limited', retryAfterMs: r.retryAfterMs };
     }
     return null;
@@ -105,7 +119,7 @@ export function botDefector(options = {}) {
 
   middleware.check = check;
   middleware.stats = () => structuredClone(stats);
-  middleware.ban = (ip, ms = banMs) => void banned.set(ip, Date.now() + ms);
-  middleware.unban = (ip) => banned.delete(ip);
+  middleware.ban = (ip, ms = banMs) => void banned.set(clientKey(ip), Date.now() + ms);
+  middleware.unban = (ip) => banned.delete(clientKey(ip));
   return middleware;
 }

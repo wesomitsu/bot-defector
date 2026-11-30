@@ -49,6 +49,7 @@ botDefector({
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
   traps: ['/wp-login.php', '/.env'], // [] to turn off
   banMs: 60 * 60_000,                // how long a trap ban lasts
+  ipv6Subnet: 64,                    // IPv6 addresses in the same /64 count as one client; false to count each
   dryRun: false,                     // true: only report (onBlock, stats), never block
   skip: (req) => req.url === '/healthz', // let some requests through unchecked
   onBlock: (verdict, req) => console.log(verdict), // { ip, status, reason }
@@ -101,6 +102,15 @@ can put anything before that. So the IP is read from the right: with `true` the
 last entry, and with two proxies in a row (Cloudflare, then Nginx) set
 `trustProxy: 2` to read the second from the right. Entries further left are
 never used, so a faked header can't dodge the rate limit or claim an allowed IP.
+
+## IPv6
+
+An IPv6 user usually gets a whole `/64` from their provider, so a bot can pick a
+new address for every request and never hit the rate limit or a ban. By default
+bans and the rate limit treat every address in the same `/64` as one client: a
+trap hit from `2001:db8:1:2::5` also bans `2001:db8:1:2::6`. Set `ipv6Subnet` to
+another prefix length (e.g. `56`), or `false` to count each address on its own.
+`allowIps` and `blockIps` always match the exact address.
 
 ## Limits
 
