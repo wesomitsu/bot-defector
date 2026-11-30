@@ -143,3 +143,25 @@ test('skip lets matching requests through unchecked', () => {
   for (let i = 0; i < 3; i++) assert.equal(mw.check(req('1.2.3.4', 'curl/8', {}, '/healthz')), null);
   assert.equal(mw.check(req('1.2.3.4', 'curl/8', {}, '/')).reason, 'blocked agent: curl');
 });
+
+test('IPv6 addresses in the same /64 share bans and the rate limit', () => {
+  const mw = botDefector({ rateLimit: { limit: 2, windowMs: 60_000 } });
+  assert.equal(mw.check(req('2001:db8:1:2::1')), null);
+  assert.equal(mw.check(req('2001:db8:1:2::2')), null);
+  assert.equal(mw.check(req('2001:db8:1:2:ffff::3')).status, 429);
+  assert.equal(mw.check(req('2001:db8:1:3::1')), null);
+
+  mw.check(req('2001:db8:9:9::1', CHROME, {}, '/.env'));
+  assert.equal(mw.check(req('2001:db8:9:9::abcd')).reason, 'banned');
+  assert.ok(mw.unban('2001:db8:9:9::42'));
+  assert.equal(mw.check(req('2001:db8:9:9::abcd')), null);
+});
+
+test('ipv6Subnet: false counts each IPv6 address, and mapped IPv4 matches plain IPv4', () => {
+  const mw = botDefector({ ipv6Subnet: false });
+  mw.ban('2001:db8::1');
+  assert.equal(mw.check(req('2001:db8::2')), null);
+  assert.equal(mw.check(req('2001:db8::1')).reason, 'banned');
+  mw.ban('1.2.3.4');
+  assert.equal(mw.check(req('::ffff:1.2.3.4')).reason, 'banned');
+});

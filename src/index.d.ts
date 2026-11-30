@@ -23,6 +23,8 @@ export interface Options {
   requireBrowserHeaders?: boolean;
   traps?: string[];
   banMs?: number;
+  /** Prefix length that groups IPv6 clients for bans and the rate limit (default 64); false counts each address. */
+  ipv6Subnet?: number | false;
   dryRun?: boolean;
   skip?: ((req: IncomingMessage) => boolean) | null;
   onBlock?: (verdict: Verdict, req: IncomingMessage) => void;
