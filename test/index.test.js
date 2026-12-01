@@ -165,3 +165,19 @@ test('ipv6Subnet: false counts each IPv6 address, and mapped IPv4 matches plain 
   mw.ban('1.2.3.4');
   assert.equal(mw.check(req('::ffff:1.2.3.4')).reason, 'banned');
 });
+
+test('banAfterLimited bans a client that ignores 429s', () => {
+  const mw = botDefector({ rateLimit: { limit: 1, windowMs: 60_000 }, banAfterLimited: 2 });
+  assert.equal(mw.check(req('7.7.7.7')), null);
+  assert.equal(mw.check(req('7.7.7.7')).status, 429);
+  assert.equal(mw.check(req('7.7.7.7')).reason, 'banned: kept going after 429');
+  assert.equal(mw.check(req('7.7.7.7')).reason, 'banned');
+  assert.equal(mw.check(req('7.7.7.8')), null);
+  assert.ok(mw.unban('7.7.7.7'));
+});
+
+test('without banAfterLimited a limited client only gets 429s', () => {
+  const mw = botDefector({ rateLimit: { limit: 1, windowMs: 60_000 } });
+  mw.check(req('7.7.7.9'));
+  for (let i = 0; i < 50; i++) assert.equal(mw.check(req('7.7.7.9')).status, 429);
+});

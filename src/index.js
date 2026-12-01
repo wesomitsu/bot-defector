@@ -45,6 +45,9 @@ export function botDefector(options = {}) {
     // billions of addresses. Bans and the rate limit count the subnet as one
     // client. false counts every IPv6 address on its own.
     ipv6Subnet = 64,
+    // Ban a client that keeps going after this many 429s in one rate-limit
+    // window, for banMs. 0 turns it off.
+    banAfterLimited = 0,
   } = options;
 
   // The key bans and the rate limit use for an IP.
@@ -59,11 +62,13 @@ export function botDefector(options = {}) {
   const allowed = ipMatcher(allowIps);
   const blocked = ipMatcher(blockIps);
   const banned = new Map();
+  const strikes = new Map();
   const norm = (p) => String(p).split('?')[0].toLowerCase().replace(/\/+$/, '');
   const trapSet = new Set(traps.map(norm));
   const limiter = rateLimit ? createRateLimiter(rateLimit) : null;
   setInterval(() => {
     limiter?.sweep();
+    strikes.clear();
     const t = Date.now();
     for (const [ip, until] of banned) if (until <= t) banned.delete(ip);
   }, rateLimit?.windowMs ?? 60_000).unref();
@@ -90,7 +95,16 @@ export function botDefector(options = {}) {
     }
     if (limiter) {
       const r = limiter.hit(key);
-      if (r.limited) return { ip, status: 429, reason: 'rate limited', retryAfterMs: r.retryAfterMs };
+      if (r.limited) {
+        const n = (strikes.get(key) ?? 0) + 1;
+        strikes.set(key, n);
+        if (banAfterLimited && n >= banAfterLimited) {
+          strikes.delete(key);
+          banned.set(key, Date.now() + banMs);
+          return { ip, status: 403, reason: 'banned: kept going after 429' };
+        }
+        return { ip, status: 429, reason: 'rate limited', retryAfterMs: r.retryAfterMs };
+      }
     }
     return null;
   }
