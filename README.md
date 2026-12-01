@@ -48,7 +48,8 @@ botDefector({
   rateLimit: { limit: 120, windowMs: 60_000 }, // false to turn off
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
   traps: ['/wp-login.php', '/.env'], // [] to turn off
-  banMs: 60 * 60_000,                // how long a trap ban lasts
+  banMs: 60 * 60_000,                // how long a ban lasts
+  banAfterLimited: 0,                // e.g. 20: ban a client that gets 20 429s in one window and keeps going
   ipv6Subnet: 64,                    // IPv6 addresses in the same /64 count as one client; false to count each
   dryRun: false,                     // true: only report (onBlock, stats), never block
   skip: (req) => req.url === '/healthz', // let some requests through unchecked
@@ -62,6 +63,10 @@ The returned middleware also has:
 - `ban(ip, ms = banMs)`: bans an IP yourself, e.g. after too many failed logins
 - `unban(ip)`: lifts a ban
 - `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`
+
+A scraper that ignores `429` keeps costing you a little on every request.
+With `banAfterLimited: 20`, a client that gets 20 `429`s in one rate-limit
+window is banned for `banMs` (`403`, reason `banned`), like a trap hit.
 
 Uptime monitors often use `curl` and would be blocked as bots; `skip` lets their health check through without touching the other checks.
 

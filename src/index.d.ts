@@ -25,6 +25,8 @@ export interface Options {
   banMs?: number;
   /** Prefix length that groups IPv6 clients for bans and the rate limit (default 64); false counts each address. */
   ipv6Subnet?: number | false;
+  /** Ban a client for banMs after this many 429s in one rate-limit window (0 = off). */
+  banAfterLimited?: number;
   dryRun?: boolean;
   skip?: ((req: IncomingMessage) => boolean) | null;
   onBlock?: (verdict: Verdict, req: IncomingMessage) => void;
