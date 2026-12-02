@@ -90,6 +90,13 @@ test('a trap path bans the IP for every later request', () => {
   assert.equal(mw.check(req('7.7.7.7', CHROME, {}, '/')), null);
 });
 
+test('traps catch encoded and doubled-slash variants', () => {
+  for (const url of ['/%2Eenv', '//wp-login.php', '/wp-login%2ephp?x', '/.GIT//config']) {
+    assert.equal(botDefector().check(req('7.7.7.8', CHROME, {}, url))?.status, 403, url);
+  }
+  assert.equal(botDefector().check(req('7.7.7.8', CHROME, {}, '/%E0%A4%A')), null);
+});
+
 test('traps can be customised or turned off', () => {
   assert.equal(botDefector({ traps: ['/secret-trap/'] }).check(req('9.9.9.9', CHROME, {}, '/secret-trap')).status, 403);
   assert.equal(botDefector({ traps: [] }).check(req('9.9.9.9', CHROME, {}, '/.env')), null);
