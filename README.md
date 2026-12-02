@@ -107,6 +107,7 @@ can put anything before that. So the IP is read from the right: with `true` the
 last entry, and with two proxies in a row (Cloudflare, then Nginx) set
 `trustProxy: 2` to read the second from the right. Entries further left are
 never used, so a faked header can't dodge the rate limit or claim an allowed IP.
+A port some proxies add (`203.0.113.7:51234`, `[2001:db8::1]:443`) is dropped.
 
 ## IPv6
 

@@ -12,11 +12,21 @@ export { loadIpList, parseIpList } from './list.js';
 // trustProxy is the number of proxies in front of you (true = 1). Each proxy
 // appends the address it saw, so the client is that many entries from the
 // right; anything further left was sent by the client and can be faked.
+// Some proxies (Azure App Service, some IIS setups) add the port as well:
+// "203.0.113.7:51234" or "[2001:db8::1]:443". Without stripping it, every new
+// connection would look like a new client.
+function stripPort(entry) {
+  const v6 = entry.match(/^\[([^\]]+)\](?::\d+)?$/);
+  if (v6) return v6[1];
+  const v4 = entry.match(/^(\d+\.\d+\.\d+\.\d+):\d+$/);
+  return v4 ? v4[1] : entry;
+}
+
 export function clientIp(req, trustProxy = false) {
   const hops = trustProxy === true ? 1 : Number(trustProxy) || 0;
   if (hops > 0) {
     const list = String(req.headers?.['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-    if (list.length) return list[Math.max(0, list.length - hops)];
+    if (list.length) return stripPort(list[Math.max(0, list.length - hops)]);
   }
   return req.socket?.remoteAddress ?? '';
 }

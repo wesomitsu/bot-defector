@@ -60,6 +60,18 @@ test('only trusts X-Forwarded-For when told to', () => {
   assert.equal(clientIp(req('127.0.0.1'), true), '127.0.0.1');
 });
 
+test('drops a port proxies add to X-Forwarded-For', () => {
+  const ip = (xff) => clientIp(req('127.0.0.1', CHROME, { 'x-forwarded-for': xff }), true);
+  assert.equal(ip('203.0.113.7:51234'), '203.0.113.7');
+  assert.equal(ip('[2001:db8::1]:443'), '2001:db8::1');
+  assert.equal(ip('[2001:db8::1]'), '2001:db8::1');
+  assert.equal(ip('2001:db8::1'), '2001:db8::1');
+
+  const defend = botDefector({ trustProxy: true, rateLimit: { limit: 1, windowMs: 60_000 } });
+  assert.equal(defend.check(req('127.0.0.1', CHROME, { 'x-forwarded-for': '203.0.113.7:1000' })), null);
+  assert.equal(defend.check(req('127.0.0.1', CHROME, { 'x-forwarded-for': '203.0.113.7:1001' })).status, 429);
+});
+
 test('a faked X-Forwarded-For entry can not dodge limits or claim an allowed IP', () => {
   // The proxy appends the real client (6.6.6.6) after whatever the client sent.
   const spoofed = (fake) => req('127.0.0.1', CHROME, { 'x-forwarded-for': `${fake}, 6.6.6.6` });
