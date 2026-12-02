@@ -73,7 +73,13 @@ export function botDefector(options = {}) {
   const blocked = ipMatcher(blockIps);
   const banned = new Map();
   const strikes = new Map();
-  const norm = (p) => String(p).split('?')[0].toLowerCase().replace(/\/+$/, '');
+  // Scanners also ask for /%2Eenv or //wp-login.php, which most servers
+  // treat like the plain path, so decode and collapse slashes before matching.
+  const norm = (p) => {
+    let path = String(p).split('?')[0];
+    try { path = decodeURIComponent(path); } catch {}
+    return path.toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+  };
   const trapSet = new Set(traps.map(norm));
   const limiter = rateLimit ? createRateLimiter(rateLimit) : null;
   setInterval(() => {
