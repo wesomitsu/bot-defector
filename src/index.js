@@ -72,6 +72,12 @@ export function botDefector(options = {}) {
   const allowed = ipMatcher(allowIps);
   const blocked = ipMatcher(blockIps);
   const banned = new Map();
+  // The IP each ban was made for, so bans() can hand back something ban() takes.
+  const banIps = new Map();
+  const setBan = (ip, key, until) => {
+    banned.set(key, until);
+    banIps.set(key, ip);
+  };
   const strikes = new Map();
   // Scanners also ask for /%2Eenv or //wp-login.php, which most servers
   // treat like the plain path, so decode and collapse slashes before matching.
@@ -86,7 +92,7 @@ export function botDefector(options = {}) {
     limiter?.sweep();
     strikes.clear();
     const t = Date.now();
-    for (const [ip, until] of banned) if (until <= t) banned.delete(ip);
+    for (const [key, until] of banned) if (until <= t) { banned.delete(key); banIps.delete(key); }
   }, rateLimit?.windowMs ?? 60_000).unref();
 
   // Returns null to let the request through, or { ip, status, reason, retryAfterMs }.
@@ -98,7 +104,7 @@ export function botDefector(options = {}) {
     if (blocked(ip)) return { ip, status: 403, reason: 'blocked IP' };
     if ((banned.get(key) ?? 0) > Date.now()) return { ip, status: 403, reason: 'banned' };
     if (trapSet.has(norm(req.url ?? ''))) {
-      banned.set(key, Date.now() + banMs);
+      setBan(ip, key, Date.now() + banMs);
       return { ip, status: 403, reason: `trap: ${String(req.url).split('?')[0]}` };
     }
     if (userAgents) {
@@ -116,7 +122,7 @@ export function botDefector(options = {}) {
         strikes.set(key, n);
         if (banAfterLimited && n >= banAfterLimited) {
           strikes.delete(key);
-          banned.set(key, Date.now() + banMs);
+          setBan(ip, key, Date.now() + banMs);
           return { ip, status: 403, reason: 'banned: kept going after 429' };
         }
         return { ip, status: 429, reason: 'rate limited', retryAfterMs: r.retryAfterMs };
@@ -149,7 +155,12 @@ export function botDefector(options = {}) {
 
   middleware.check = check;
   middleware.stats = () => structuredClone(stats);
-  middleware.ban = (ip, ms = banMs) => void banned.set(clientKey(ip), Date.now() + ms);
-  middleware.unban = (ip) => banned.delete(clientKey(ip));
+  middleware.ban = (ip, ms = banMs) => void setBan(ip, clientKey(ip), Date.now() + ms);
+  middleware.unban = (ip) => banIps.delete(clientKey(ip)) && banned.delete(clientKey(ip));
+  // Current bans as [{ ip, until }] (until in ms since epoch), e.g. to save on shutdown.
+  middleware.bans = () => {
+    const t = Date.now();
+    return [...banned].filter(([, until]) => until > t).map(([key, until]) => ({ ip: banIps.get(key), until }));
+  };
   return middleware;
 }

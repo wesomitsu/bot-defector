@@ -38,6 +38,8 @@ export interface BotDefector {
   check(req: IncomingMessage): Verdict | null;
   ban(ip: string, ms?: number): void;
   unban(ip: string): boolean;
+  /** Current bans; until is ms since epoch. */
+  bans(): { ip: string; until: number }[];
   stats(): Stats;
 }
 
