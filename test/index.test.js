@@ -200,3 +200,18 @@ test('without banAfterLimited a limited client only gets 429s', () => {
   mw.check(req('7.7.7.9'));
   for (let i = 0; i < 50; i++) assert.equal(mw.check(req('7.7.7.9')).status, 429);
 });
+
+test('bans() lists current bans so they can be restored', () => {
+  const mw = botDefector();
+  mw.ban('1.2.3.4', 60_000);
+  mw.ban('5.6.7.8', -1);
+  mw.check({ ...req('9.9.9.9'), url: '/.env' });
+  const list = mw.bans();
+  assert.deepEqual(list.map((b) => b.ip).sort(), ['1.2.3.4', '9.9.9.9']);
+  const fresh = botDefector();
+  for (const { ip, until } of list) fresh.ban(ip, until - Date.now());
+  assert.equal(fresh.check(req('1.2.3.4')).reason, 'banned');
+  assert.equal(fresh.check(req('9.9.9.9')).reason, 'banned');
+  mw.unban('1.2.3.4');
+  assert.deepEqual(mw.bans().map((b) => b.ip), ['9.9.9.9']);
+});

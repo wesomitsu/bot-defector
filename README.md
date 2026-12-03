@@ -62,6 +62,7 @@ The returned middleware also has:
 - `check(req)`: returns `null` or the verdict, without sending a response
 - `ban(ip, ms = banMs)`: bans an IP yourself, e.g. after too many failed logins
 - `unban(ip)`: lifts a ban
+- `bans()`: current bans as `[{ ip, until }]` (`until` in ms since epoch)
 - `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`
 
 A scraper that ignores `429` keeps costing you a little on every request.
@@ -122,7 +123,14 @@ another prefix length (e.g. `56`), or `false` to count each address on its own.
 
 - User agents are easy to fake. This stops lazy and honest bots, not determined ones.
 - Bans and rate limits are kept in memory, per process. They reset on restart,
-  and each server counts on its own when you run several.
+  and each server counts on its own when you run several. To keep bans across
+  restarts, save `bans()` on shutdown and replay them with `ban()`:
+
+```js
+writeFileSync('bans.json', JSON.stringify(defend.bans()));
+// on start:
+for (const { ip, until } of JSON.parse(readFileSync('bans.json', 'utf8'))) defend.ban(ip, until - Date.now());
+```
 
 ## TypeScript
 
