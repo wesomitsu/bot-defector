@@ -22,7 +22,14 @@ function stripPort(entry) {
   return v4 ? v4[1] : entry;
 }
 
+// A header name (e.g. 'cf-connecting-ip', 'x-real-ip') reads the client IP
+// from that header, which proxies like Cloudflare and Nginx set to one address.
 export function clientIp(req, trustProxy = false) {
+  if (typeof trustProxy === 'string') {
+    const value = String(req.headers?.[trustProxy.toLowerCase()] ?? '').trim();
+    if (value) return stripPort(value);
+    return req.socket?.remoteAddress ?? '';
+  }
   const hops = trustProxy === true ? 1 : Number(trustProxy) || 0;
   if (hops > 0) {
     const list = String(req.headers?.['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
