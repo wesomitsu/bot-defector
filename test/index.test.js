@@ -60,6 +60,16 @@ test('only trusts X-Forwarded-For when told to', () => {
   assert.equal(clientIp(req('127.0.0.1'), true), '127.0.0.1');
 });
 
+test('reads the client IP from a named header', () => {
+  const r = req('127.0.0.1', CHROME, { 'cf-connecting-ip': ' 198.51.100.7 ', 'x-forwarded-for': '6.6.6.6' });
+  assert.equal(clientIp(r, 'CF-Connecting-IP'), '198.51.100.7');
+  assert.equal(clientIp(req('127.0.0.1', CHROME, { 'x-real-ip': '[2001:db8::1]:443' }), 'x-real-ip'), '2001:db8::1');
+  assert.equal(clientIp(req('127.0.0.1'), 'cf-connecting-ip'), '127.0.0.1');
+
+  const mw = botDefector({ trustProxy: 'cf-connecting-ip', blockIps: ['198.51.100.7'] });
+  assert.equal(mw.check(r).reason, 'blocked IP');
+});
+
 test('drops a port proxies add to X-Forwarded-For', () => {
   const ip = (xff) => clientIp(req('127.0.0.1', CHROME, { 'x-forwarded-for': xff }), true);
   assert.equal(ip('203.0.113.7:51234'), '203.0.113.7');

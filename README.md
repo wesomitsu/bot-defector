@@ -43,7 +43,7 @@ See [`examples/server.js`](examples/server.js) for a runnable version.
 botDefector({
   allowIps: ['10.0.0.0/8'],          // never blocked (your office, monitoring)
   blockIps: ['203.0.113.0/24'],      // always blocked
-  trustProxy: false,                 // true (or the number of proxies) behind Nginx, Cloudflare, a load balancer...
+  trustProxy: false,                 // true (or the number of proxies, or a header like 'cf-connecting-ip') behind Nginx, Cloudflare, a load balancer...
   userAgents: true,                  // false to skip, or { block: [...], allow: [...] } to use your own lists
   rateLimit: { limit: 120, windowMs: 60_000 }, // false to turn off
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
@@ -109,6 +109,12 @@ last entry, and with two proxies in a row (Cloudflare, then Nginx) set
 `trustProxy: 2` to read the second from the right. Entries further left are
 never used, so a faked header can't dodge the rate limit or claim an allowed IP.
 A port some proxies add (`203.0.113.7:51234`, `[2001:db8::1]:443`) is dropped.
+
+Some proxies put the client IP in a header of their own instead: Cloudflare sets
+`CF-Connecting-IP`, and Nginx is often set up to send `X-Real-IP`. Pass that
+header's name, like `trustProxy: 'cf-connecting-ip'`, to read the IP from it.
+Requests without the header fall back to the socket address. As with
+`X-Forwarded-For`, only do this when every request comes through that proxy.
 
 ## IPv6
 
