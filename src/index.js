@@ -95,6 +95,8 @@ export function botDefector(options = {}) {
   };
   const trapSet = new Set(traps.map(norm));
   const limiter = rateLimit ? createRateLimiter(rateLimit) : null;
+  // rateLimit.headers: tell clients their budget with RateLimit-* headers.
+  const hitFor = new WeakMap();
   setInterval(() => {
     limiter?.sweep();
     strikes.clear();
@@ -124,6 +126,7 @@ export function botDefector(options = {}) {
     }
     if (limiter) {
       const r = limiter.hit(key);
+      if (rateLimit.headers) hitFor.set(req, r);
       if (r.limited) {
         const n = (strikes.get(key) ?? 0) + 1;
         strikes.set(key, n);
@@ -143,6 +146,13 @@ export function botDefector(options = {}) {
 
   function middleware(req, res, next = () => {}) {
     const verdict = check(req);
+    const hit = hitFor.get(req);
+    if (hit && !dryRun) {
+      const limit = rateLimit.limit ?? 60;
+      res.setHeader('RateLimit-Limit', limit);
+      res.setHeader('RateLimit-Remaining', Math.max(0, limit - hit.count));
+      res.setHeader('RateLimit-Reset', Math.ceil(hit.resetMs / 1000));
+    }
     if (!verdict) {
       stats.allowed++;
       return next();

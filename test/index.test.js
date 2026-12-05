@@ -225,3 +225,23 @@ test('bans() lists current bans so they can be restored', () => {
   mw.unban('1.2.3.4');
   assert.deepEqual(mw.bans().map((b) => b.ip), ['9.9.9.9']);
 });
+
+test('rateLimit.headers sends RateLimit-* headers', () => {
+  const mw = botDefector({ rateLimit: { limit: 2, windowMs: 60_000, headers: true } });
+  const r1 = res();
+  mw(req('8.8.4.4'), r1);
+  assert.equal(r1.headers['ratelimit-limit'], 2);
+  assert.equal(r1.headers['ratelimit-remaining'], 1);
+  assert.equal(r1.headers['ratelimit-reset'], 60);
+  mw(req('8.8.4.4'), res());
+  const r3 = res();
+  mw(req('8.8.4.4'), r3);
+  assert.equal(r3.statusCode, 429);
+  assert.equal(r3.headers['ratelimit-remaining'], 0);
+});
+
+test('no RateLimit-* headers unless asked', () => {
+  const r = res();
+  botDefector()(req('8.8.4.5'), r);
+  assert.equal(r.headers['ratelimit-limit'], undefined);
+});
