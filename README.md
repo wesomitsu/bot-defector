@@ -65,6 +65,11 @@ The returned middleware also has:
 - `bans()`: current bans as `[{ ip, until }]` (`until` in ms since epoch)
 - `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`
 
+With `rateLimit: { limit: 120, windowMs: 60_000, headers: true }`, each checked
+response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`
+(seconds until the oldest request leaves the window), so well-behaved clients
+and API users can pace themselves instead of running into `429`.
+
 A scraper that ignores `429` keeps costing you a little on every request.
 With `banAfterLimited: 20`, a client that gets 20 `429`s in one rate-limit
 window is banned for `banMs` (`403`, reason `banned`), like a trap hit.

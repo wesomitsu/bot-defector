@@ -19,7 +19,8 @@ export interface Options {
   /** Number of proxies in front of the app (true = 1); the client IP is read from X-Forwarded-For. */
   trustProxy?: boolean | number | string;
   userAgents?: boolean | { block?: string[]; allow?: string[] };
-  rateLimit?: false | { limit?: number; windowMs?: number };
+  /** headers: true sends RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. */
+  rateLimit?: false | { limit?: number; windowMs?: number; headers?: boolean };
   requireBrowserHeaders?: boolean;
   traps?: string[];
   banMs?: number;
@@ -54,7 +55,7 @@ export const GOOD_AGENTS: string[];
 export function ipMatcher(entries?: string[]): (ip: string) => boolean;
 export function parseIp(ip: string): { bits: 32 | 128; value: bigint } | null;
 export function createRateLimiter(options?: { limit?: number; windowMs?: number; now?: () => number }): {
-  hit(key: string): { count: number; limited: boolean; retryAfterMs: number };
+  hit(key: string): { count: number; limited: boolean; retryAfterMs: number; resetMs: number };
   sweep(): void;
   size(): number;
 };
