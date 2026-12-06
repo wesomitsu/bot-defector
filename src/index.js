@@ -94,6 +94,12 @@ export function botDefector(options = {}) {
     return path.toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, '');
   };
   const trapSet = new Set(traps.map(norm));
+  // A trap also covers everything under it: /wp-admin catches /wp-admin/setup-config.php.
+  const isTrap = (url) => {
+    const path = norm(url);
+    for (let i = path.indexOf('/', 1); i > 0; i = path.indexOf('/', i + 1)) if (trapSet.has(path.slice(0, i))) return true;
+    return trapSet.has(path);
+  };
   const limiter = rateLimit ? createRateLimiter(rateLimit) : null;
   // rateLimit.headers: tell clients their budget with RateLimit-* headers.
   const hitFor = new WeakMap();
@@ -112,7 +118,7 @@ export function botDefector(options = {}) {
     if (allowed(ip)) return null;
     if (blocked(ip)) return { ip, status: 403, reason: 'blocked IP' };
     if ((banned.get(key) ?? 0) > Date.now()) return { ip, status: 403, reason: 'banned' };
-    if (trapSet.has(norm(req.url ?? ''))) {
+    if (isTrap(req.url ?? '')) {
       setBan(ip, key, Date.now() + banMs);
       return { ip, status: 403, reason: `trap: ${String(req.url).split('?')[0]}` };
     }

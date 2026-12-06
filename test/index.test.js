@@ -107,6 +107,15 @@ test('traps catch encoded and doubled-slash variants', () => {
   assert.equal(botDefector().check(req('7.7.7.8', CHROME, {}, '/%E0%A4%A')), null);
 });
 
+test('traps cover the paths under them, not lookalike names', () => {
+  for (const url of ['/wp-admin/setup-config.php', '/phpmyadmin/index.php?x', '/WP-ADMIN//install.php']) {
+    assert.equal(botDefector().check(req('7.7.7.9', CHROME, {}, url))?.status, 403, url);
+  }
+  for (const url of ['/wp-administrator', '/blog/wp-admin', '/.envelope', '/']) {
+    assert.equal(botDefector().check(req('7.7.7.9', CHROME, {}, url)), null, url);
+  }
+});
+
 test('traps can be customised or turned off', () => {
   assert.equal(botDefector({ traps: ['/secret-trap/'] }).check(req('9.9.9.9', CHROME, {}, '/secret-trap')).status, 403);
   assert.equal(botDefector({ traps: [] }).check(req('9.9.9.9', CHROME, {}, '/.env')), null);
