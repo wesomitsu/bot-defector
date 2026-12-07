@@ -93,10 +93,13 @@ export function botDefector(options = {}) {
     try { path = decodeURIComponent(path); } catch {}
     return path.toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, '');
   };
-  const trapSet = new Set(traps.map(norm));
+  const trapSet = new Set(traps.filter((t) => typeof t === 'string').map(norm));
+  // A RegExp trap is tested against the normalised path, e.g. /\.php$/ on a site without PHP.
+  const trapRes = traps.filter((t) => t instanceof RegExp);
   // A trap also covers everything under it: /wp-admin catches /wp-admin/setup-config.php.
   const isTrap = (url) => {
     const path = norm(url);
+    if (trapRes.some((re) => { re.lastIndex = 0; return re.test(path); })) return true;
     for (let i = path.indexOf('/', 1); i > 0; i = path.indexOf('/', i + 1)) if (trapSet.has(path.slice(0, i))) return true;
     return trapSet.has(path);
   };

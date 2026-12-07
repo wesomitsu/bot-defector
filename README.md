@@ -47,7 +47,7 @@ botDefector({
   userAgents: true,                  // false to skip, or { block: [...], allow: [...] } to use your own lists
   rateLimit: { limit: 120, windowMs: 60_000 }, // false to turn off
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
-  traps: ['/wp-login.php', '/.env'], // [] to turn off
+  traps: ['/wp-login.php', '/.env'], // [] to turn off; a RegExp like /\.php$/ matches the path
   banMs: 60 * 60_000,                // how long a ban lasts
   banAfterLimited: 0,                // e.g. 20: ban a client that gets 20 429s in one window and keeps going
   ipv6Subnet: 64,                    // IPv6 addresses in the same /64 count as one client; false to count each
@@ -75,6 +75,10 @@ With `banAfterLimited: 20`, a client that gets 20 `429`s in one rate-limit
 window is banned for `banMs` (`403`, reason `banned`), like a trap hit.
 
 Uptime monitors often use `curl` and would be blocked as bots; `skip` lets their health check through without touching the other checks.
+
+On a site that doesn't run PHP, any `.php` request is a scanner. A RegExp in
+`traps` is tested against the decoded, lowercased path without the query string,
+so `traps: [/\.php$/, '/.env']` bans for `/old/setup.PHP?x=1` too.
 
 ## Trying it out safely
 
