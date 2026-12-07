@@ -22,7 +22,7 @@ export interface Options {
   /** headers: true sends RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. */
   rateLimit?: false | { limit?: number; windowMs?: number; headers?: boolean };
   requireBrowserHeaders?: boolean;
-  traps?: string[];
+  traps?: (string | RegExp)[];
   banMs?: number;
   /** Prefix length that groups IPv6 clients for bans and the rate limit (default 64); false counts each address. */
   ipv6Subnet?: number | false;

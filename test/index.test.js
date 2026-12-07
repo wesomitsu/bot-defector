@@ -116,6 +116,18 @@ test('traps cover the paths under them, not lookalike names', () => {
   }
 });
 
+test('RegExp traps match the decoded, lowercased path', () => {
+  const mw = botDefector({ traps: [/\.php$/, '/.env'] });
+  assert.equal(mw.check(req('9.9.9.1', CHROME, {}, '/old/Setup.PHP?a=1')).status, 403);
+  assert.equal(mw.check(req('9.9.9.1')).reason, 'banned');
+  assert.equal(mw.check(req('9.9.9.2', CHROME, {}, '/%2Fx.php')).status, 403);
+  assert.equal(mw.check(req('9.9.9.3', CHROME, {}, '/.env')).status, 403);
+  assert.equal(mw.check(req('9.9.9.4', CHROME, {}, '/php-guide')), null);
+  const g = botDefector({ traps: [/\.php$/g] });
+  assert.equal(g.check(req('9.9.9.5', CHROME, {}, '/a.php')).status, 403);
+  assert.equal(g.check(req('9.9.9.6', CHROME, {}, '/b.php')).status, 403);
+});
+
 test('traps can be customised or turned off', () => {
   assert.equal(botDefector({ traps: ['/secret-trap/'] }).check(req('9.9.9.9', CHROME, {}, '/secret-trap')).status, 403);
   assert.equal(botDefector({ traps: [] }).check(req('9.9.9.9', CHROME, {}, '/.env')), null);
