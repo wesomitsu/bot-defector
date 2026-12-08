@@ -54,6 +54,7 @@ botDefector({
   dryRun: false,                     // true: only report (onBlock, stats), never block
   skip: (req) => req.url === '/healthz', // let some requests through unchecked
   onBlock: (verdict, req) => console.log(verdict), // { ip, status, reason }
+  onBan: (ban, req) => console.log(ban), // { ip, until, reason }, when a trap or banAfterLimited bans someone
   respond: (verdict, req, res) => res.status(verdict.status).json({ error: 'blocked' }), // optional custom page/JSON
 });
 ```
@@ -139,7 +140,7 @@ another prefix length (e.g. `56`), or `false` to count each address on its own.
 - User agents are easy to fake. This stops lazy and honest bots, not determined ones.
 - Bans and rate limits are kept in memory, per process. They reset on restart,
   and each server counts on its own when you run several. To keep bans across
-  restarts, save `bans()` on shutdown and replay them with `ban()`:
+  restarts, save `bans()` on shutdown (or each ban as it happens, from `onBan`) and replay them with `ban()`:
 
 ```js
 writeFileSync('bans.json', JSON.stringify(defend.bans()));

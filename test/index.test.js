@@ -266,3 +266,19 @@ test('no RateLimit-* headers unless asked', () => {
   botDefector()(req('8.8.4.5'), r);
   assert.equal(r.headers['ratelimit-limit'], undefined);
 });
+
+test('onBan reports trap and banAfterLimited bans, not manual ones', () => {
+  const bans = [];
+  const mw = botDefector({ banMs: 1000, banAfterLimited: 1, rateLimit: { limit: 1, windowMs: 60_000 }, onBan: (b, r) => bans.push({ ...b, url: r.url }) });
+  const before = Date.now();
+  mw.check(req('7.7.7.1', CHROME, {}, '/.env?x=1'));
+  mw.check(req('7.7.7.2'));
+  mw.check(req('7.7.7.2'));
+  mw.ban('7.7.7.3');
+  assert.deepEqual(bans.map((b) => [b.ip, b.reason, b.url]), [
+    ['7.7.7.1', 'trap: /.env', '/.env?x=1'],
+    ['7.7.7.2', 'banned: kept going after 429', '/'],
+  ]);
+  assert.ok(bans[0].until >= before + 1000 && bans[0].until <= Date.now() + 1000);
+  assert.deepEqual(mw.bans().map((b) => b.until).slice(0, 2), bans.map((b) => b.until));
+});

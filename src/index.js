@@ -65,6 +65,8 @@ export function botDefector(options = {}) {
     // Ban a client that keeps going after this many 429s in one rate-limit
     // window, for banMs. 0 turns it off.
     banAfterLimited = 0,
+    // (ban, req) => void when a trap or banAfterLimited bans a client; ban is { ip, until, reason }.
+    onBan = () => {},
   } = options;
 
   // The key bans and the rate limit use for an IP.
@@ -84,6 +86,11 @@ export function botDefector(options = {}) {
   const setBan = (ip, key, until) => {
     banned.set(key, until);
     banIps.set(key, ip);
+  };
+  const autoBan = (ip, key, reason, req) => {
+    const until = Date.now() + banMs;
+    setBan(ip, key, until);
+    onBan({ ip, until, reason }, req);
   };
   const strikes = new Map();
   // Scanners also ask for /%2Eenv or //wp-login.php, which most servers
@@ -122,8 +129,9 @@ export function botDefector(options = {}) {
     if (blocked(ip)) return { ip, status: 403, reason: 'blocked IP' };
     if ((banned.get(key) ?? 0) > Date.now()) return { ip, status: 403, reason: 'banned' };
     if (isTrap(req.url ?? '')) {
-      setBan(ip, key, Date.now() + banMs);
-      return { ip, status: 403, reason: `trap: ${String(req.url).split('?')[0]}` };
+      const reason = `trap: ${String(req.url).split('?')[0]}`;
+      autoBan(ip, key, reason, req);
+      return { ip, status: 403, reason };
     }
     if (userAgents) {
       const ua = checkUserAgent(req.headers?.['user-agent'], userAgents === true ? {} : userAgents);
@@ -141,7 +149,7 @@ export function botDefector(options = {}) {
         strikes.set(key, n);
         if (banAfterLimited && n >= banAfterLimited) {
           strikes.delete(key);
-          setBan(ip, key, Date.now() + banMs);
+          autoBan(ip, key, 'banned: kept going after 429', req);
           return { ip, status: 403, reason: 'banned: kept going after 429' };
         }
         return { ip, status: 429, reason: 'rate limited', retryAfterMs: r.retryAfterMs };
