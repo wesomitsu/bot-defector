@@ -30,6 +30,8 @@ export interface Options {
   banAfterLimited?: number;
   dryRun?: boolean;
   skip?: ((req: IncomingMessage) => boolean) | null;
+  /** Called when a trap hit or banAfterLimited bans a client (not for ban()). until is ms since epoch. */
+  onBan?: (ban: { ip: string; until: number; reason: string }, req: IncomingMessage) => void;
   onBlock?: (verdict: Verdict, req: IncomingMessage) => void;
   respond?: ((verdict: Verdict, req: IncomingMessage, res: ServerResponse) => void) | null;
 }
