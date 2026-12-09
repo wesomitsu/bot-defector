@@ -4,6 +4,9 @@ export const BAD_AGENTS = [
   'okhttp', 'libwww-perl', 'scrapy', 'httpclient', 'node-fetch', 'axios', 'headlesschrome', 'phantomjs',
   'selenium', 'puppeteer', 'playwright', 'zgrab', 'masscan', 'nmap', 'nikto', 'sqlmap', 'semrushbot',
   'ahrefsbot', 'mj12bot', 'dotbot', 'petalbot', 'bytespider', 'gptbot', 'ccbot',
+  // Crawlers that collect pages for AI models.
+  'claudebot', 'anthropic-ai', 'perplexitybot', 'meta-externalagent', 'amazonbot', 'diffbot',
+  'imagesiftbot', 'omgilibot', 'cohere-ai',
 ];
 
 // Search engines and link previews you usually want to let through.

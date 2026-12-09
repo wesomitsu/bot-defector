@@ -26,3 +26,10 @@ test('custom lists replace the defaults', () => {
   assert.equal(checkUserAgent('MyCrawler/1.0', { block: ['mycrawler'] }).bot, true);
   assert.equal(checkUserAgent('curl/8 (friendly-monitor)', { allow: ['friendly-monitor'] }).bot, false);
 });
+
+test('flags AI crawlers', () => {
+  const claude = 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)';
+  assert.equal(checkUserAgent(claude).reason, 'blocked agent: claudebot');
+  assert.equal(checkUserAgent('Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)').bot, true);
+  assert.equal(checkUserAgent('meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)').bot, true);
+});
