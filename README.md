@@ -4,7 +4,7 @@ Simple bot detection and IP blocking for Node.js websites. One middleware,
 no dependencies, nothing to sign up for and no API keys.
 
 It blocks:
-- **Bot user agents**: `curl`, `python-requests`, headless browsers, SEO scrapers and similar, while letting search engines and link previews through
+- **Bot user agents**: `curl`, `python-requests`, headless browsers, SEO scrapers, AI crawlers (GPTBot, ClaudeBot, PerplexityBot, Meta's and Amazon's...) and similar, while letting search engines and link previews through
 - **Blocked IPs and ranges**: single IPs or CIDR ranges, IPv4 and IPv6
 - **Trap paths**: an IP that asks for `/wp-login.php`, `/.env` and the like is banned for an hour (also anything under a trap, like `/wp-admin/setup-config.php`, and also caught when percent-encoded, like `/%2Eenv`, or with doubled slashes)
 - **Too many requests**: 120 per minute per IP by default, answered with `429` and `Retry-After`
