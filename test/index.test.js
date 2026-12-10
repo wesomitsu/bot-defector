@@ -282,3 +282,15 @@ test('onBan reports trap and banAfterLimited bans, not manual ones', () => {
   assert.ok(bans[0].until >= before + 1000 && bans[0].until <= Date.now() + 1000);
   assert.deepEqual(mw.bans().map((b) => b.until).slice(0, 2), bans.map((b) => b.until));
 });
+
+test('bans send Retry-After with the time left', () => {
+  const mw = botDefector({ banMs: 10 * 60_000 });
+  const trap = res();
+  mw(req('8.8.4.4', CHROME, {}, '/.env'), trap);
+  assert.equal(trap.headers['retry-after'], 600);
+  mw.ban('8.8.4.5', 90_000);
+  const banned = res();
+  mw(req('8.8.4.5'), banned);
+  assert.equal(banned.statusCode, 403);
+  assert.ok([89, 90].includes(banned.headers['retry-after']));
+});

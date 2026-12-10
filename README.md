@@ -53,7 +53,7 @@ botDefector({
   ipv6Subnet: 64,                    // IPv6 addresses in the same /64 count as one client; false to count each
   dryRun: false,                     // true: only report (onBlock, stats), never block
   skip: (req) => req.url === '/healthz', // let some requests through unchecked
-  onBlock: (verdict, req) => console.log(verdict), // { ip, status, reason }
+  onBlock: (verdict, req) => console.log(verdict), // { ip, status, reason, retryAfterMs? }
   onBan: (ban, req) => console.log(ban), // { ip, until, reason }, when a trap or banAfterLimited bans someone
   respond: (verdict, req, res) => res.status(verdict.status).json({ error: 'blocked' }), // optional custom page/JSON
 });
@@ -74,6 +74,8 @@ and API users can pace themselves instead of running into `429`.
 A scraper that ignores `429` keeps costing you a little on every request.
 With `banAfterLimited: 20`, a client that gets 20 `429`s in one rate-limit
 window is banned for `banMs` (`403`, reason `banned`), like a trap hit.
+A banned client's `403` carries `Retry-After` with the seconds left on the ban,
+so a real user or API client that tripped it knows when to come back.
 
 Uptime monitors often use `curl` and would be blocked as bots; `skip` lets their health check through without touching the other checks.
 

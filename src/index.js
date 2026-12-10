@@ -127,11 +127,12 @@ export function botDefector(options = {}) {
     const key = clientKey(ip);
     if (allowed(ip)) return null;
     if (blocked(ip)) return { ip, status: 403, reason: 'blocked IP' };
-    if ((banned.get(key) ?? 0) > Date.now()) return { ip, status: 403, reason: 'banned' };
+    const until = banned.get(key) ?? 0;
+    if (until > Date.now()) return { ip, status: 403, reason: 'banned', retryAfterMs: until - Date.now() };
     if (isTrap(req.url ?? '')) {
       const reason = `trap: ${String(req.url).split('?')[0]}`;
       autoBan(ip, key, reason, req);
-      return { ip, status: 403, reason };
+      return { ip, status: 403, reason, retryAfterMs: banMs };
     }
     if (userAgents) {
       const ua = checkUserAgent(req.headers?.['user-agent'], userAgents === true ? {} : userAgents);
@@ -150,7 +151,7 @@ export function botDefector(options = {}) {
         if (banAfterLimited && n >= banAfterLimited) {
           strikes.delete(key);
           autoBan(ip, key, 'banned: kept going after 429', req);
-          return { ip, status: 403, reason: 'banned: kept going after 429' };
+          return { ip, status: 403, reason: 'banned: kept going after 429', retryAfterMs: banMs };
         }
         return { ip, status: 429, reason: 'rate limited', retryAfterMs: r.retryAfterMs };
       }
