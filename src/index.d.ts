@@ -16,7 +16,7 @@ export interface Stats {
 export interface Options {
   allowIps?: string[];
   blockIps?: string[];
-  /** Number of proxies in front of the app (true = 1); the client IP is read from X-Forwarded-For. */
+  /** Number of proxies in front of the app (true = 1), read from X-Forwarded-For; or a header name ('cf-connecting-ip', 'forwarded'). */
   trustProxy?: boolean | number | string;
   userAgents?: boolean | { block?: string[]; allow?: string[] };
   /** headers: true sends RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. */

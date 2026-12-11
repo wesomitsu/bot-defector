@@ -24,9 +24,14 @@ function stripPort(entry) {
 
 // A header name (e.g. 'cf-connecting-ip', 'x-real-ip') reads the client IP
 // from that header, which proxies like Cloudflare and Nginx set to one address.
+// 'forwarded' reads the for= of the last element of the standard Forwarded header.
 export function clientIp(req, trustProxy = false) {
   if (typeof trustProxy === 'string') {
-    const value = String(req.headers?.[trustProxy.toLowerCase()] ?? '').trim();
+    const name = trustProxy.toLowerCase();
+    let value = String(req.headers?.[name] ?? '').trim();
+    // The standard Forwarded header (RFC 7239): 'for=192.0.2.60;proto=https, for="[2001:db8::1]:4711"'.
+    // The last proxy appends the last element, so read its for= value.
+    if (name === 'forwarded') value = value.split(',').pop().match(/(?:^|;)\s*for=\s*"?([^";,]*)"?/i)?.[1]?.trim() ?? '';
     if (value) return stripPort(value);
     return req.socket?.remoteAddress ?? '';
   }
