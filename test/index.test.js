@@ -294,3 +294,14 @@ test('bans send Retry-After with the time left', () => {
   assert.equal(banned.statusCode, 403);
   assert.ok([89, 90].includes(banned.headers['retry-after']));
 });
+
+test('trustProxy forwarded reads the last for= of the Forwarded header', () => {
+  const ip = (v) => clientIp(req('127.0.0.1', CHROME, { forwarded: v }), 'forwarded');
+  assert.equal(ip('for=6.6.6.6, for=198.51.100.7;proto=https;by=10.0.0.1'), '198.51.100.7');
+  assert.equal(ip('proto=https; For="[2001:db8::1]:4711"'), '2001:db8::1');
+  assert.equal(ip('for=198.51.100.7:8080'), '198.51.100.7');
+  assert.equal(ip('proto=https'), '127.0.0.1');
+  assert.equal(clientIp(req('127.0.0.1'), 'forwarded'), '127.0.0.1');
+  const mw = botDefector({ trustProxy: 'forwarded', blockIps: ['198.51.100.7'] });
+  assert.equal(mw.check(req('127.0.0.1', CHROME, { forwarded: 'for=198.51.100.7' })).reason, 'blocked IP');
+});
