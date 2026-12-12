@@ -101,7 +101,7 @@ test('a trap path bans the IP for every later request', () => {
 });
 
 test('traps catch encoded and doubled-slash variants', () => {
-  for (const url of ['/%2Eenv', '//wp-login.php', '/wp-login%2ephp?x', '/.GIT//config']) {
+  for (const url of ['/%2Eenv', '//wp-login.php', '/wp-login%2ephp?x', '/.GIT//config', 'http://example.com/.env', 'HTTPS://example.com:443//wp-admin/x?y']) {
     assert.equal(botDefector().check(req('7.7.7.8', CHROME, {}, url))?.status, 403, url);
   }
   assert.equal(botDefector().check(req('7.7.7.8', CHROME, {}, '/%E0%A4%A')), null);

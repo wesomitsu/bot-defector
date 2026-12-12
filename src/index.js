@@ -100,8 +100,10 @@ export function botDefector(options = {}) {
   const strikes = new Map();
   // Scanners also ask for /%2Eenv or //wp-login.php, which most servers
   // treat like the plain path, so decode and collapse slashes before matching.
+  // A request line can also hold a full URL (GET http://site/.env), which Node
+  // passes on as req.url and Express routes by its path, so drop the scheme and host.
   const norm = (p) => {
-    let path = String(p).split('?')[0];
+    let path = String(p).replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, '').split('?')[0];
     try { path = decodeURIComponent(path); } catch {}
     return path.toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, '');
   };
