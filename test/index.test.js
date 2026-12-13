@@ -314,3 +314,8 @@ test('trustProxy forwarded reads the last for= of the Forwarded header', () => {
   const mw = botDefector({ trustProxy: 'forwarded', blockIps: ['198.51.100.7'] });
   assert.equal(mw.check(req('127.0.0.1', CHROME, { forwarded: 'for=198.51.100.7' })).reason, 'blocked IP');
 });
+
+test("trustProxy 'x-forwarded-for' reads the list from the right", () => {
+  const r = { socket: { remoteAddress: '127.0.0.1' }, headers: { 'x-forwarded-for': '6.6.6.6, 10.0.0.1' } };
+  assert.equal(clientIp(r, 'X-Forwarded-For'), '10.0.0.1');
+});

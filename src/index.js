@@ -26,6 +26,8 @@ function stripPort(entry) {
 // from that header, which proxies like Cloudflare and Nginx set to one address.
 // 'forwarded' reads the for= of the last element of the standard Forwarded header.
 export function clientIp(req, trustProxy = false) {
+  // 'x-forwarded-for' holds a list the client can prepend to, so read it like trustProxy: true.
+  if (typeof trustProxy === 'string' && trustProxy.toLowerCase() === 'x-forwarded-for') trustProxy = 1;
   if (typeof trustProxy === 'string') {
     const name = trustProxy.toLowerCase();
     let value = String(req.headers?.[name] ?? '').trim();
