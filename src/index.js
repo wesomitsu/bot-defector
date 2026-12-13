@@ -105,7 +105,13 @@ export function botDefector(options = {}) {
   const norm = (p) => {
     let path = String(p).replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, '').split('?')[0];
     try { path = decodeURIComponent(path); } catch {}
-    return path.toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+    // Static file servers resolve /assets/../.env and /./.env to /.env, so do the same.
+    const out = [];
+    for (const seg of path.toLowerCase().split('/')) {
+      if (seg === '..') out.pop();
+      else if (seg && seg !== '.') out.push(seg);
+    }
+    return out.length ? `/${out.join('/')}` : '';
   };
   const trapSet = new Set(traps.filter((t) => typeof t === 'string').map(norm));
   // A RegExp trap is tested against the normalised path, e.g. /\.php$/ on a site without PHP.
