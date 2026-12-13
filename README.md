@@ -126,6 +126,7 @@ Some proxies put the client IP in a header of their own instead: Cloudflare sets
 `CF-Connecting-IP`, and Nginx is often set up to send `X-Real-IP`. Pass that
 header's name, like `trustProxy: 'cf-connecting-ip'`, to read the IP from it.
 Requests without the header fall back to the socket address.
+`trustProxy: 'x-forwarded-for'` is read like `trustProxy: true`, from the right.
 `trustProxy: 'forwarded'` reads the standard `Forwarded` header (RFC 7239), taking
 the `for=` of its last element, as set by the proxy in front of you. As with
 `X-Forwarded-For`, only do this when every request comes through that proxy.
