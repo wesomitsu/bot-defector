@@ -43,7 +43,7 @@ See [`examples/server.js`](examples/server.js) for a runnable version.
 botDefector({
   allowIps: ['10.0.0.0/8'],          // never blocked (your office, monitoring)
   blockIps: ['203.0.113.0/24'],      // always blocked
-  trustProxy: false,                 // true (or the number of proxies, or a header like 'cf-connecting-ip') behind Nginx, Cloudflare, a load balancer...
+  trustProxy: false,                 // true (or the number of proxies, a header like 'cf-connecting-ip', or the proxies' IP ranges) behind Nginx, Cloudflare, a load balancer...
   userAgents: true,                  // false to skip, or { block: [...], allow: [...] } to use your own lists
   rateLimit: { limit: 120, windowMs: 60_000 }, // false to turn off
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
@@ -130,6 +130,13 @@ Requests without the header fall back to the socket address.
 `trustProxy: 'forwarded'` reads the standard `Forwarded` header (RFC 7239), taking
 the `for=` of its last element, as set by the proxy in front of you. As with
 `X-Forwarded-For`, only do this when every request comes through that proxy.
+
+If the site can also be reached directly, list your proxies' addresses instead,
+like `trustProxy: ['10.0.0.0/8', '173.245.48.0/20']` (your load balancer and
+Cloudflare's ranges). `X-Forwarded-For` is then only read on connections from
+those addresses, and entries from the right are skipped while they are one of
+your proxies, so the client is the first address that isn't. A request sent
+straight to the server is judged by its socket address, whatever header it sends.
 
 ## IPv6
 

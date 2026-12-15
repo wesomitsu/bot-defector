@@ -319,3 +319,17 @@ test("trustProxy 'x-forwarded-for' reads the list from the right", () => {
   const r = { socket: { remoteAddress: '127.0.0.1' }, headers: { 'x-forwarded-for': '6.6.6.6, 10.0.0.1' } };
   assert.equal(clientIp(r, 'X-Forwarded-For'), '10.0.0.1');
 });
+
+test('trustProxy as a list of proxy ranges skips trusted hops from the right', () => {
+  const trust = ['10.0.0.0/8', '173.245.48.0/20'];
+  const xff = (v) => ({ 'x-forwarded-for': v });
+  // Via Cloudflare, then the local load balancer: the client is the first untrusted entry.
+  assert.equal(clientIp(req('10.0.0.2', CHROME, xff('6.6.6.6, 198.51.100.7, 173.245.48.5')), trust), '198.51.100.7');
+  // A direct connection from outside the list can't pick its IP with the header.
+  assert.equal(clientIp(req('198.51.100.9', CHROME, xff('10.0.0.1')), trust), '198.51.100.9');
+  // Only trusted hops: the leftmost one is all we know.
+  assert.equal(clientIp(req('10.0.0.2', CHROME, xff('10.0.0.3')), trust), '10.0.0.3');
+  assert.equal(clientIp(req('10.0.0.2', CHROME), trust), '10.0.0.2');
+  const mw = botDefector({ trustProxy: trust, blockIps: ['198.51.100.7'] });
+  assert.equal(mw.check(req('10.0.0.2', CHROME, xff('198.51.100.7')))?.reason, 'blocked IP');
+});

@@ -16,8 +16,8 @@ export interface Stats {
 export interface Options {
   allowIps?: string[];
   blockIps?: string[];
-  /** Number of proxies in front of the app (true = 1), read from X-Forwarded-For; or a header name ('cf-connecting-ip', 'forwarded'). */
-  trustProxy?: boolean | number | string;
+  /** Number of proxies in front of the app (true = 1), read from X-Forwarded-For; or a header name ('cf-connecting-ip', 'forwarded'); or the proxies' IPs/CIDR ranges. */
+  trustProxy?: boolean | number | string | string[];
   userAgents?: boolean | { block?: string[]; allow?: string[] };
   /** headers: true sends RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. */
   rateLimit?: false | { limit?: number; windowMs?: number; headers?: boolean };
@@ -47,7 +47,7 @@ export interface BotDefector {
 }
 
 export function botDefector(options?: Options): BotDefector;
-export function clientIp(req: IncomingMessage, trustProxy?: boolean | number | string): string;
+export function clientIp(req: IncomingMessage, trustProxy?: boolean | number | string | string[]): string;
 export function checkUserAgent(
   ua: string | undefined,
   lists?: { block?: string[]; allow?: string[] },

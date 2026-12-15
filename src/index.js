@@ -15,6 +15,8 @@ export { loadIpList, parseIpList } from './list.js';
 // Some proxies (Azure App Service, some IIS setups) add the port as well:
 // "203.0.113.7:51234" or "[2001:db8::1]:443". Without stripping it, every new
 // connection would look like a new client.
+const proxyMatchers = new WeakMap();
+
 function stripPort(entry) {
   const v6 = entry.match(/^\[([^\]]+)\](?::\d+)?$/);
   if (v6) return v6[1];
@@ -25,7 +27,17 @@ function stripPort(entry) {
 // A header name (e.g. 'cf-connecting-ip', 'x-real-ip') reads the client IP
 // from that header, which proxies like Cloudflare and Nginx set to one address.
 // 'forwarded' reads the for= of the last element of the standard Forwarded header.
+// A list of IPs or CIDR ranges (e.g. Cloudflare's) trusts X-Forwarded-For only on
+// connections from those addresses, and skips them from the right to find the client.
 export function clientIp(req, trustProxy = false) {
+  if (Array.isArray(trustProxy)) {
+    let trusted = proxyMatchers.get(trustProxy);
+    if (!trusted) proxyMatchers.set(trustProxy, (trusted = ipMatcher(trustProxy)));
+    let ip = req.socket?.remoteAddress ?? '';
+    const list = String(req.headers?.['x-forwarded-for'] ?? '').split(',').map((s) => stripPort(s.trim())).filter(Boolean);
+    while (trusted(ip) && list.length) ip = list.pop();
+    return ip;
+  }
   // 'x-forwarded-for' holds a list the client can prepend to, so read it like trustProxy: true.
   if (typeof trustProxy === 'string' && trustProxy.toLowerCase() === 'x-forwarded-for') trustProxy = 1;
   if (typeof trustProxy === 'string') {
