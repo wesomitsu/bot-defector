@@ -46,7 +46,11 @@ export function clientIp(req, trustProxy = false) {
     // The standard Forwarded header (RFC 7239): 'for=192.0.2.60;proto=https, for="[2001:db8::1]:4711"'.
     // The last proxy appends the last element, so read its for= value.
     if (name === 'forwarded') value = value.split(',').pop().match(/(?:^|;)\s*for=\s*"?([^";,]*)"?/i)?.[1]?.trim() ?? '';
-    if (value) return stripPort(value);
+    // A value that isn't an address (RFC 7239 allows for=unknown and obfuscated
+    // ids like for=_hidden, and a misconfigured proxy can pass junk through)
+    // falls back to the socket, so it can't become a shared or made-up client.
+    value = stripPort(value);
+    if (value && parseIp(value)) return value;
     return req.socket?.remoteAddress ?? '';
   }
   const hops = trustProxy === true ? 1 : Number(trustProxy) || 0;

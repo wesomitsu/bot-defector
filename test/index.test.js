@@ -333,3 +333,15 @@ test('trustProxy as a list of proxy ranges skips trusted hops from the right', (
   const mw = botDefector({ trustProxy: trust, blockIps: ['198.51.100.7'] });
   assert.equal(mw.check(req('10.0.0.2', CHROME, xff('198.51.100.7')))?.reason, 'blocked IP');
 });
+
+test('a proxy header value that is not an IP falls back to the socket address', () => {
+  const ip = (headers, trust) => clientIp(req('127.0.0.1', CHROME, headers), trust);
+  assert.equal(ip({ forwarded: 'for=unknown' }, 'forwarded'), '127.0.0.1');
+  assert.equal(ip({ forwarded: 'for=_hidden;proto=https' }, 'forwarded'), '127.0.0.1');
+  assert.equal(ip({ 'x-real-ip': 'not-an-ip' }, 'x-real-ip'), '127.0.0.1');
+  assert.equal(ip({ 'x-real-ip': '[2001:db8::1]:443' }, 'x-real-ip'), '2001:db8::1');
+  // Junk values must not each count as a new client and dodge the rate limit.
+  const mw = botDefector({ trustProxy: 'x-real-ip', rateLimit: { limit: 1, windowMs: 60_000 } });
+  assert.equal(mw.check(req('127.0.0.1', CHROME, { 'x-real-ip': 'a' })), null);
+  assert.equal(mw.check(req('127.0.0.1', CHROME, { 'x-real-ip': 'b' })).status, 429);
+});
