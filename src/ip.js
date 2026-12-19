@@ -37,7 +37,10 @@ export function parseCidr(entry) {
   const [addr, prefixRaw] = String(entry).trim().split('/');
   const ip = parseIp(addr);
   if (!ip) throw new Error(`Invalid IP or CIDR: "${entry}"`);
-  const prefix = prefixRaw === undefined ? ip.bits : Number(prefixRaw);
+  let prefix = prefixRaw === undefined ? ip.bits : Number(prefixRaw);
+  // An IPv4-mapped range like ::ffff:203.0.113.0/120 is usually written with an IPv6
+  // prefix (96-128); since the address is read as IPv4, drop the 96 bits of ::ffff: from it.
+  if (ip.bits === 32 && prefix > 32 && /^::ffff:/i.test(addr.trim())) prefix -= 96;
   if (!Number.isInteger(prefix) || prefix < 0 || prefix > ip.bits) throw new Error(`Invalid CIDR prefix: "${entry}"`);
   const shift = BigInt(ip.bits - prefix);
   return { bits: ip.bits, prefix, start: (ip.value >> shift) << shift, shift };
