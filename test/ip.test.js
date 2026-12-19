@@ -33,3 +33,14 @@ test('a /0 range matches everything of that family', () => {
   assert.ok(match('8.8.8.8'));
   assert.ok(!match('::1'));
 });
+
+test('reads IPv4-mapped ranges written with an IPv6 prefix', () => {
+  const match = ipMatcher(['::ffff:203.0.113.0/120', '::FFFF:198.51.100.7/128']);
+  assert.ok(match('203.0.113.9'));
+  assert.ok(match('::ffff:203.0.113.200'));
+  assert.ok(!match('203.0.114.1'));
+  assert.ok(match('198.51.100.7'));
+  assert.ok(!match('198.51.100.8'));
+  assert.equal(parseCidr('::ffff:10.0.0.0/8').prefix, 8);
+  assert.throws(() => parseCidr('::ffff:10.0.0.0/64'), /prefix/);
+});
