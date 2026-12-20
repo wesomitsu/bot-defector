@@ -108,6 +108,9 @@ import { botDefector, loadIpList } from 'bot-defector';
 app.use(botDefector({ blockIps: loadIpList('./blocklist.txt') }));
 ```
 
+Large lists are fine: entries are grouped by prefix length, so checking an IP
+against a 20,000-line blocklist takes about as long as against a short one.
+
 ## Behind a proxy
 
 If your site runs behind Nginx, Cloudflare or a load balancer, every request

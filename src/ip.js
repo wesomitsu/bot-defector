@@ -46,12 +46,21 @@ export function parseCidr(entry) {
   return { bits: ip.bits, prefix, start: (ip.value >> shift) << shift, shift };
 }
 
-// Builds a fast "is this IP in any of these ranges?" check.
+// Builds a fast "is this IP in any of these ranges?" check. Ranges are grouped by
+// family and prefix length, so a lookup costs one Set check per distinct prefix
+// length rather than one comparison per entry, even for blocklists with
+// thousands of lines.
 export function ipMatcher(entries = []) {
-  const ranges = entries.map(parseCidr);
+  const groups = { 32: new Map(), 128: new Map() };
+  for (const r of entries.map(parseCidr)) {
+    const byShift = groups[r.bits];
+    if (!byShift.has(r.shift)) byShift.set(r.shift, new Set());
+    byShift.get(r.shift).add(r.start);
+  }
+  const lists = { 32: [...groups[32]], 128: [...groups[128]] };
   return (ip) => {
     const parsed = parseIp(ip);
     if (!parsed) return false;
-    return ranges.some((r) => r.bits === parsed.bits && (parsed.value >> r.shift) << r.shift === r.start);
+    return lists[parsed.bits].some(([shift, starts]) => starts.has((parsed.value >> shift) << shift));
   };
 }
