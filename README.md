@@ -63,6 +63,7 @@ The returned middleware also has:
 - `check(req)`: returns `null` or the verdict, without sending a response
 - `ban(ip, ms = banMs)`: bans an IP yourself, e.g. after too many failed logins
 - `unban(ip)`: lifts a ban
+- `setIpLists({ allowIps, blockIps })`: replaces either list while the server runs (a list left out is kept)
 - `bans()`: current bans as `[{ ip, until }]` (`until` in ms since epoch)
 - `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`
 
@@ -106,6 +107,21 @@ Keep long lists in a text file, one IP or range per line, with `#` comments:
 import { botDefector, loadIpList } from 'bot-defector';
 
 app.use(botDefector({ blockIps: loadIpList('./blocklist.txt') }));
+```
+
+To pick up changes to the file without a restart, load it again and hand it
+to `setIpLists`. An invalid line throws and the old list stays in use:
+
+```js
+const defender = botDefector({ blockIps: loadIpList('./blocklist.txt') });
+app.use(defender);
+process.on('SIGHUP', () => {
+  try {
+    defender.setIpLists({ blockIps: loadIpList('./blocklist.txt') });
+  } catch (err) {
+    console.error(`blocklist not reloaded: ${err.message}`);
+  }
+});
 ```
 
 Large lists are fine: entries are grouped by prefix length, so checking an IP

@@ -345,3 +345,23 @@ test('a proxy header value that is not an IP falls back to the socket address', 
   assert.equal(mw.check(req('127.0.0.1', CHROME, { 'x-real-ip': 'a' })), null);
   assert.equal(mw.check(req('127.0.0.1', CHROME, { 'x-real-ip': 'b' })).status, 429);
 });
+
+test('setIpLists swaps the allow and block lists at runtime', () => {
+  const mw = botDefector({ blockIps: ['203.0.113.0/24'], rateLimit: false });
+  assert.equal(mw.check(req('203.0.113.9'))?.reason, 'blocked IP');
+  mw.setIpLists({ blockIps: ['198.51.100.7'] });
+  assert.equal(mw.check(req('203.0.113.9')), null);
+  assert.equal(mw.check(req('198.51.100.7'))?.reason, 'blocked IP');
+  // A list left out is kept.
+  mw.setIpLists({ allowIps: ['198.51.100.0/24'] });
+  assert.equal(mw.check(req('198.51.100.7')), null);
+  assert.equal(mw.check(req('1.2.3.4', 'curl/8.5'))?.status, 403);
+});
+
+test('setIpLists keeps the old lists when a new one is invalid', () => {
+  const mw = botDefector({ blockIps: ['203.0.113.0/24'], allowIps: ['10.0.0.1'], rateLimit: false });
+  assert.throws(() => mw.setIpLists({ allowIps: ['10.0.0.2'], blockIps: ['not-an-ip'] }), /Invalid IP/);
+  assert.equal(mw.check(req('203.0.113.9'))?.reason, 'blocked IP');
+  assert.equal(mw.check(req('10.0.0.2', 'curl/8.5'))?.status, 403);
+  assert.equal(mw.check(req('10.0.0.1', 'curl/8.5')), null);
+});
