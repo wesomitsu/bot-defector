@@ -101,8 +101,8 @@ export function botDefector(options = {}) {
     return `128:${(parsed.value >> shift) << shift}/${ipv6Subnet}`;
   }
 
-  const allowed = ipMatcher(allowIps);
-  const blocked = ipMatcher(blockIps);
+  let allowed = ipMatcher(allowIps);
+  let blocked = ipMatcher(blockIps);
   const banned = new Map();
   // The IP each ban was made for, so bans() can hand back something ban() takes.
   const banIps = new Map();
@@ -222,6 +222,14 @@ export function botDefector(options = {}) {
   middleware.check = check;
   middleware.stats = () => structuredClone(stats);
   middleware.ban = (ip, ms = banMs) => void setBan(ip, clientKey(ip), Date.now() + ms);
+  // Swaps in new allow/block lists, e.g. after a blocklist file changed. A list
+  // left out stays as it is. Entries are checked first, so a bad list changes nothing.
+  middleware.setIpLists = (lists = {}) => {
+    const nextAllowed = lists.allowIps ? ipMatcher(lists.allowIps) : allowed;
+    const nextBlocked = lists.blockIps ? ipMatcher(lists.blockIps) : blocked;
+    allowed = nextAllowed;
+    blocked = nextBlocked;
+  };
   middleware.unban = (ip) => banIps.delete(clientKey(ip)) && banned.delete(clientKey(ip));
   // Current bans as [{ ip, until }] (until in ms since epoch), e.g. to save on shutdown.
   middleware.bans = () => {

@@ -41,6 +41,8 @@ export interface BotDefector {
   check(req: IncomingMessage): Verdict | null;
   ban(ip: string, ms?: number): void;
   unban(ip: string): boolean;
+  /** Replaces the allow and/or block lists; a list left out is kept. Throws on an invalid entry without changing anything. */
+  setIpLists(lists: { allowIps?: string[]; blockIps?: string[] }): void;
   /** Current bans; until is ms since epoch. */
   bans(): { ip: string; until: number }[];
   stats(): Stats;
