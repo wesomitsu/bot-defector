@@ -104,15 +104,15 @@ export function botDefector(options = {}) {
   let allowed = ipMatcher(allowIps);
   let blocked = ipMatcher(blockIps);
   const banned = new Map();
-  // The IP each ban was made for, so bans() can hand back something ban() takes.
+  // The IP and reason each ban was made for, so bans() can hand back something ban() takes.
   const banIps = new Map();
-  const setBan = (ip, key, until) => {
+  const setBan = (ip, key, until, reason) => {
     banned.set(key, until);
-    banIps.set(key, ip);
+    banIps.set(key, { ip, reason });
   };
   const autoBan = (ip, key, reason, req) => {
     const until = Date.now() + banMs;
-    setBan(ip, key, until);
+    setBan(ip, key, until, reason);
     onBan({ ip, until, reason }, req);
   };
   const strikes = new Map();
@@ -221,7 +221,7 @@ export function botDefector(options = {}) {
 
   middleware.check = check;
   middleware.stats = () => structuredClone(stats);
-  middleware.ban = (ip, ms = banMs) => void setBan(ip, clientKey(ip), Date.now() + ms);
+  middleware.ban = (ip, ms = banMs, reason = 'manual') => void setBan(ip, clientKey(ip), Date.now() + ms, String(reason));
   // Swaps in new allow/block lists, e.g. after a blocklist file changed. A list
   // left out stays as it is. Entries are checked first, so a bad list changes nothing.
   middleware.setIpLists = (lists = {}) => {
@@ -231,10 +231,10 @@ export function botDefector(options = {}) {
     blocked = nextBlocked;
   };
   middleware.unban = (ip) => banIps.delete(clientKey(ip)) && banned.delete(clientKey(ip));
-  // Current bans as [{ ip, until }] (until in ms since epoch), e.g. to save on shutdown.
+  // Current bans as [{ ip, until, reason }] (until in ms since epoch), e.g. to save on shutdown.
   middleware.bans = () => {
     const t = Date.now();
-    return [...banned].filter(([, until]) => until > t).map(([key, until]) => ({ ip: banIps.get(key), until }));
+    return [...banned].filter(([, until]) => until > t).map(([key, until]) => ({ ...banIps.get(key), until }));
   };
   return middleware;
 }

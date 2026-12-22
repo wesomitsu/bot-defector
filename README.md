@@ -61,10 +61,10 @@ botDefector({
 
 The returned middleware also has:
 - `check(req)`: returns `null` or the verdict, without sending a response
-- `ban(ip, ms = banMs)`: bans an IP yourself, e.g. after too many failed logins
+- `ban(ip, ms = banMs, reason = 'manual')`: bans an IP yourself, e.g. after too many failed logins
 - `unban(ip)`: lifts a ban
 - `setIpLists({ allowIps, blockIps })`: replaces either list while the server runs (a list left out is kept)
-- `bans()`: current bans as `[{ ip, until }]` (`until` in ms since epoch)
+- `bans()`: current bans as `[{ ip, until, reason }]` (`until` in ms since epoch; `reason` like `trap: /.env`), e.g. for an admin page
 - `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`
 
 With `rateLimit: { limit: 120, windowMs: 60_000, headers: true }`, each checked
@@ -177,7 +177,7 @@ another prefix length (e.g. `56`), or `false` to count each address on its own.
 ```js
 writeFileSync('bans.json', JSON.stringify(defend.bans()));
 // on start:
-for (const { ip, until } of JSON.parse(readFileSync('bans.json', 'utf8'))) defend.ban(ip, until - Date.now());
+for (const { ip, until, reason } of JSON.parse(readFileSync('bans.json', 'utf8'))) defend.ban(ip, until - Date.now(), reason);
 ```
 
 ## TypeScript
