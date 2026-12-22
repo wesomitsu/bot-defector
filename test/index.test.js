@@ -365,3 +365,21 @@ test('setIpLists keeps the old lists when a new one is invalid', () => {
   assert.equal(mw.check(req('10.0.0.2', 'curl/8.5'))?.status, 403);
   assert.equal(mw.check(req('10.0.0.1', 'curl/8.5')), null);
 });
+
+test('bans() says why each client was banned', () => {
+  const mw = botDefector({ banAfterLimited: 1, rateLimit: { limit: 1, windowMs: 60_000 } });
+  mw.ban('1.2.3.4', 60_000, 'too many failed logins');
+  mw.ban('1.2.3.5', 60_000);
+  mw.check({ ...req('9.9.9.9'), url: '/.env?x=1' });
+  mw.check(req('9.9.9.8'));
+  mw.check(req('9.9.9.8'));
+  const reasons = Object.fromEntries(mw.bans().map((b) => [b.ip, b.reason]));
+  assert.deepEqual(reasons, {
+    '1.2.3.4': 'too many failed logins',
+    '1.2.3.5': 'manual',
+    '9.9.9.9': 'trap: /.env',
+    '9.9.9.8': 'banned: kept going after 429',
+  });
+  // The verdict a banned client gets stays the same.
+  assert.equal(mw.check(req('1.2.3.4')).reason, 'banned');
+});

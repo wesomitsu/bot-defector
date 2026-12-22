@@ -39,12 +39,13 @@ export interface Options {
 export interface BotDefector {
   (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void): void;
   check(req: IncomingMessage): Verdict | null;
-  ban(ip: string, ms?: number): void;
+  /** reason (default 'manual') is kept for bans(). */
+  ban(ip: string, ms?: number, reason?: string): void;
   unban(ip: string): boolean;
   /** Replaces the allow and/or block lists; a list left out is kept. Throws on an invalid entry without changing anything. */
   setIpLists(lists: { allowIps?: string[]; blockIps?: string[] }): void;
-  /** Current bans; until is ms since epoch. */
-  bans(): { ip: string; until: number }[];
+  /** Current bans; until is ms since epoch; reason is the trap, 'banned: kept going after 429', or the one given to ban(). */
+  bans(): { ip: string; until: number; reason: string }[];
   stats(): Stats;
 }
 
