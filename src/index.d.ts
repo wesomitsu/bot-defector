@@ -28,6 +28,8 @@ export interface Options {
   ipv6Subnet?: number | false;
   /** Ban a client for banMs after this many 429s in one rate-limit window (0 = off). */
   banAfterLimited?: number;
+  /** Extra limits per path (string prefix or RegExp on the decoded path), counted per client on top of rateLimit. */
+  pathLimits?: { path: string | RegExp; limit: number; windowMs?: number; methods?: string[] }[];
   dryRun?: boolean;
   skip?: ((req: IncomingMessage) => boolean) | null;
   /** Called when a trap hit or banAfterLimited bans a client (not for ban()). until is ms since epoch. */

@@ -51,6 +51,7 @@ botDefector({
   banMs: 60 * 60_000,                // how long a ban lasts
   banAfterLimited: 0,                // e.g. 20: ban a client that gets 20 429s in one window and keeps going
   ipv6Subnet: 64,                    // IPv6 addresses in the same /64 count as one client; false to count each
+  pathLimits: [],                    // e.g. [{ path: '/login', limit: 5, windowMs: 60_000, methods: ['POST'] }]
   dryRun: false,                     // true: only report (onBlock, stats), never block
   skip: (req) => req.url === '/healthz', // let some requests through unchecked
   onBlock: (verdict, req) => console.log(verdict), // { ip, status, reason, retryAfterMs? }
@@ -77,6 +78,25 @@ With `banAfterLimited: 20`, a client that gets 20 `429`s in one rate-limit
 window is banned for `banMs` (`403`, reason `banned`), like a trap hit.
 A banned client's `403` carries `Retry-After` with the seconds left on the ban,
 so a real user or API client that tripped it knows when to come back.
+
+A login form or a costly search page can take a tighter limit than the rest of
+the site. Each entry in `pathLimits` is counted per client on its own, on top of
+`rateLimit`; a string `path` covers that path and everything under it (`/login`
+also covers `/login/otp`), and a RegExp is tested against the decoded, lowercased
+path. `methods` (optional) limits it to those methods, so page views of `/login`
+don't use up the budget for login attempts:
+
+```js
+botDefector({
+  pathLimits: [
+    { path: '/login', limit: 5, windowMs: 60_000, methods: ['POST'] },
+    { path: /^\/api\/search/, limit: 20, windowMs: 60_000 },
+  ],
+});
+```
+
+Going over one answers `429` with reason `rate limited: /login`, and counts
+towards `banAfterLimited` like the site-wide limit.
 
 Uptime monitors often use `curl` and would be blocked as bots; `skip` lets their health check through without touching the other checks.
 
