@@ -90,6 +90,9 @@ export function botDefector(options = {}) {
     banAfterLimited = 0,
     // (ban, req) => void when a trap or banAfterLimited bans a client; ban is { ip, until, reason }.
     onBan = () => {},
+    // Tighter limits for some paths, e.g. [{ path: '/login', limit: 5, windowMs: 60_000, methods: ['POST'] }].
+    // Each is counted on its own, on top of rateLimit.
+    pathLimits = [],
   } = options;
 
   // The key bans and the rate limit use for an IP.
@@ -142,10 +145,22 @@ export function botDefector(options = {}) {
     return trapSet.has(path);
   };
   const limiter = rateLimit ? createRateLimiter(rateLimit) : null;
+  // A string path covers itself and everything under it (/login, /login/otp), like a trap.
+  const routes = pathLimits.map((r) => {
+    const methods = r.methods?.map((m) => String(m).toUpperCase());
+    const prefix = typeof r.path === 'string' ? norm(r.path) : null;
+    const matches = (path, method) => {
+      if (methods && !methods.includes(String(method ?? 'GET').toUpperCase())) return false;
+      if (r.path instanceof RegExp) { r.path.lastIndex = 0; return r.path.test(path); }
+      return path === prefix || path.startsWith(`${prefix}/`);
+    };
+    return { label: String(r.path), matches, limiter: createRateLimiter({ limit: r.limit, windowMs: r.windowMs }) };
+  });
   // rateLimit.headers: tell clients their budget with RateLimit-* headers.
   const hitFor = new WeakMap();
   setInterval(() => {
     limiter?.sweep();
+    for (const r of routes) r.limiter.sweep();
     strikes.clear();
     const t = Date.now();
     for (const [key, until] of banned) if (until <= t) { banned.delete(key); banIps.delete(key); }
@@ -173,18 +188,28 @@ export function botDefector(options = {}) {
       const ua = checkUserAgent(req.headers?.['user-agent']);
       if (!ua.reason?.startsWith('allowed agent')) return { ip, status: 403, reason: 'missing browser headers' };
     }
+    // A 429 counts towards banAfterLimited, whichever limit it came from.
+    const limited = (retryAfterMs, reason) => {
+      const n = (strikes.get(key) ?? 0) + 1;
+      strikes.set(key, n);
+      if (banAfterLimited && n >= banAfterLimited) {
+        strikes.delete(key);
+        autoBan(ip, key, 'banned: kept going after 429', req);
+        return { ip, status: 403, reason: 'banned: kept going after 429', retryAfterMs: banMs };
+      }
+      return { ip, status: 429, reason, retryAfterMs };
+    };
     if (limiter) {
       const r = limiter.hit(key);
       if (rateLimit.headers) hitFor.set(req, r);
-      if (r.limited) {
-        const n = (strikes.get(key) ?? 0) + 1;
-        strikes.set(key, n);
-        if (banAfterLimited && n >= banAfterLimited) {
-          strikes.delete(key);
-          autoBan(ip, key, 'banned: kept going after 429', req);
-          return { ip, status: 403, reason: 'banned: kept going after 429', retryAfterMs: banMs };
-        }
-        return { ip, status: 429, reason: 'rate limited', retryAfterMs: r.retryAfterMs };
+      if (r.limited) return limited(r.retryAfterMs, 'rate limited');
+    }
+    if (routes.length) {
+      const path = norm(req.url ?? '');
+      for (const route of routes) {
+        if (!route.matches(path, req.method)) continue;
+        const r = route.limiter.hit(key);
+        if (r.limited) return limited(r.retryAfterMs, `rate limited: ${route.label}`);
       }
     }
     return null;

@@ -383,3 +383,28 @@ test('bans() says why each client was banned', () => {
   // The verdict a banned client gets stays the same.
   assert.equal(mw.check(req('1.2.3.4')).reason, 'banned');
 });
+
+test('pathLimits limits a path on its own, under its prefix and by method', () => {
+  const mw = botDefector({ rateLimit: false, pathLimits: [{ path: '/login', limit: 2, windowMs: 60_000, methods: ['post'] }] });
+  const post = (ip, url) => ({ ...req(ip, CHROME, {}, url), method: 'POST' });
+  assert.equal(mw.check(post('1.1.1.1', '/login')), null);
+  assert.equal(mw.check(post('1.1.1.1', '/login/otp?x=1')), null);
+  const v = mw.check(post('1.1.1.1', '/LOGIN'));
+  assert.equal(v.status, 429);
+  assert.equal(v.reason, 'rate limited: /login');
+  assert.ok(v.retryAfterMs > 0);
+  // Other methods, other paths and other clients are not counted.
+  assert.equal(mw.check({ ...req('1.1.1.1', CHROME, {}, '/login'), method: 'GET' }), null);
+  assert.equal(mw.check(post('1.1.1.1', '/loginx')), null);
+  assert.equal(mw.check(post('1.1.1.2', '/login')), null);
+});
+
+test('pathLimits takes a RegExp and counts towards banAfterLimited', () => {
+  const mw = botDefector({ rateLimit: { limit: 100, windowMs: 60_000 }, banAfterLimited: 2, pathLimits: [{ path: /^\/api\/search/, limit: 1, windowMs: 60_000 }] });
+  const r = (url) => mw.check(req('3.3.3.3', CHROME, {}, url));
+  assert.equal(r('/api/search?q=a'), null);
+  assert.equal(r('/api/search?q=b').status, 429);
+  assert.equal(r('/'), null);
+  assert.equal(r('/api/search?q=c').reason, 'banned: kept going after 429');
+  assert.equal(r('/').reason, 'banned');
+});
