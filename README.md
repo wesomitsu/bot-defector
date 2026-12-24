@@ -49,6 +49,7 @@ botDefector({
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
   traps: ['/wp-login.php', '/.env'], // [] to turn off; a RegExp like /\.php$/ matches the path
   banMs: 60 * 60_000,                // how long a ban lasts
+  banGrowth: 1,                      // e.g. 2: a client banned again gets 2h, then 4h... (up to maxBanMs, 7 days)
   banAfterLimited: 0,                // e.g. 20: ban a client that gets 20 429s in one window and keeps going
   ipv6Subnet: 64,                    // IPv6 addresses in the same /64 count as one client; false to count each
   pathLimits: [],                    // e.g. [{ path: '/login', limit: 5, windowMs: 60_000, methods: ['POST'] }]

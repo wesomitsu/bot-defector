@@ -93,6 +93,11 @@ export function botDefector(options = {}) {
     // Tighter limits for some paths, e.g. [{ path: '/login', limit: 5, windowMs: 60_000, methods: ['POST'] }].
     // Each is counted on its own, on top of rateLimit.
     pathLimits = [],
+    // Each automatic ban for a client banned before lasts this many times longer
+    // than its last one (2: 1h, 2h, 4h...), up to maxBanMs. 1 keeps every ban at banMs.
+    // A client is forgotten once as long as its last ban has passed since it ended.
+    banGrowth = 1,
+    maxBanMs = 7 * 24 * 60 * 60_000,
   } = options;
 
   // The key bans and the rate limit use for an IP.
@@ -113,10 +118,21 @@ export function botDefector(options = {}) {
     banned.set(key, until);
     banIps.set(key, { ip, reason });
   };
+  // key -> { ms, forgetAt }: the length of a client's last automatic ban, for banGrowth.
+  const offences = new Map();
+  // Bans the client and returns how long the ban lasts.
   const autoBan = (ip, key, reason, req) => {
-    const until = Date.now() + banMs;
+    const t = Date.now();
+    let ms = banMs;
+    if (banGrowth > 1) {
+      const last = offences.get(key);
+      if (last && last.forgetAt > t) ms = Math.max(banMs, Math.min(maxBanMs, last.ms * banGrowth));
+      offences.set(key, { ms, forgetAt: t + 2 * ms });
+    }
+    const until = t + ms;
     setBan(ip, key, until, reason);
     onBan({ ip, until, reason }, req);
+    return ms;
   };
   const strikes = new Map();
   // Scanners also ask for /%2Eenv or //wp-login.php, which most servers
@@ -164,6 +180,7 @@ export function botDefector(options = {}) {
     strikes.clear();
     const t = Date.now();
     for (const [key, until] of banned) if (until <= t) { banned.delete(key); banIps.delete(key); }
+    for (const [key, o] of offences) if (o.forgetAt <= t) offences.delete(key);
   }, rateLimit?.windowMs ?? 60_000).unref();
 
   // Returns null to let the request through, or { ip, status, reason, retryAfterMs }.
@@ -177,8 +194,7 @@ export function botDefector(options = {}) {
     if (until > Date.now()) return { ip, status: 403, reason: 'banned', retryAfterMs: until - Date.now() };
     if (isTrap(req.url ?? '')) {
       const reason = `trap: ${String(req.url).split('?')[0]}`;
-      autoBan(ip, key, reason, req);
-      return { ip, status: 403, reason, retryAfterMs: banMs };
+      return { ip, status: 403, reason, retryAfterMs: autoBan(ip, key, reason, req) };
     }
     if (userAgents) {
       const ua = checkUserAgent(req.headers?.['user-agent'], userAgents === true ? {} : userAgents);
@@ -194,8 +210,8 @@ export function botDefector(options = {}) {
       strikes.set(key, n);
       if (banAfterLimited && n >= banAfterLimited) {
         strikes.delete(key);
-        autoBan(ip, key, 'banned: kept going after 429', req);
-        return { ip, status: 403, reason: 'banned: kept going after 429', retryAfterMs: banMs };
+        const ms = autoBan(ip, key, 'banned: kept going after 429', req);
+        return { ip, status: 403, reason: 'banned: kept going after 429', retryAfterMs: ms };
       }
       return { ip, status: 429, reason, retryAfterMs };
     };
