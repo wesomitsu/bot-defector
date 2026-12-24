@@ -408,3 +408,25 @@ test('pathLimits takes a RegExp and counts towards banAfterLimited', () => {
   assert.equal(r('/api/search?q=c').reason, 'banned: kept going after 429');
   assert.equal(r('/').reason, 'banned');
 });
+
+test('banGrowth makes repeat automatic bans longer, up to maxBanMs', () => {
+  const lengths = [];
+  const mw = botDefector({ banMs: 1000, banGrowth: 3, maxBanMs: 5000, onBan: (b) => lengths.push(b.until) });
+  for (let i = 0; i < 3; i++) {
+    const t = Date.now();
+    const v = mw.check(req('6.6.6.6', CHROME, {}, '/.env'));
+    lengths[i] -= t;
+    assert.equal(v.retryAfterMs, [1000, 3000, 5000][i]);
+    mw.unban('6.6.6.6');
+  }
+  assert.ok(Math.abs(lengths[1] - 3000) < 50 && Math.abs(lengths[2] - 5000) < 50);
+  assert.equal(mw.check(req('6.6.6.7', CHROME, {}, '/.env')).retryAfterMs, 1000);
+});
+
+test('without banGrowth every automatic ban lasts banMs', () => {
+  const mw = botDefector({ banMs: 1000 });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(mw.check(req('6.6.6.8', CHROME, {}, '/.env')).retryAfterMs, 1000);
+    mw.unban('6.6.6.8');
+  }
+});

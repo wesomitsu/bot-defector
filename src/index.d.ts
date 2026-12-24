@@ -28,6 +28,10 @@ export interface Options {
   ipv6Subnet?: number | false;
   /** Ban a client for banMs after this many 429s in one rate-limit window (0 = off). */
   banAfterLimited?: number;
+  /** Each automatic ban for a client banned before lasts this many times longer than its last one, up to maxBanMs (default 1 = off). */
+  banGrowth?: number;
+  /** Longest ban banGrowth can reach (default 7 days). */
+  maxBanMs?: number;
   /** Extra limits per path (string prefix or RegExp on the decoded path), counted per client on top of rateLimit. */
   pathLimits?: { path: string | RegExp; limit: number; windowMs?: number; methods?: string[] }[];
   dryRun?: boolean;
