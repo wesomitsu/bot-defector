@@ -232,7 +232,7 @@ export function botDefector(options = {}) {
   }
 
   // Works with Express, Connect, and plain node:http (call it with (req, res, next)).
-  const stats = { allowed: 0, blocked: 0, reasons: {} };
+  let stats = { allowed: 0, blocked: 0, reasons: {} };
 
   function middleware(req, res, next = () => {}) {
     const verdict = check(req);
@@ -261,7 +261,13 @@ export function botDefector(options = {}) {
   }
 
   middleware.check = check;
-  middleware.stats = () => structuredClone(stats);
+  // stats({ reset: true }) hands back the counts and starts again from zero,
+  // e.g. to log or export how many requests were blocked each minute.
+  middleware.stats = ({ reset = false } = {}) => {
+    const out = structuredClone(stats);
+    if (reset) stats = { allowed: 0, blocked: 0, reasons: {} };
+    return out;
+  };
   middleware.ban = (ip, ms = banMs, reason = 'manual') => void setBan(ip, clientKey(ip), Date.now() + ms, String(reason));
   // Swaps in new allow/block lists, e.g. after a blocklist file changed. A list
   // left out stays as it is. Entries are checked first, so a bad list changes nothing.

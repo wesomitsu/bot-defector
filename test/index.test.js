@@ -151,6 +151,16 @@ test('counts allowed and blocked requests by reason', () => {
   assert.deepEqual(mw.stats(), { allowed: 1, blocked: 3, reasons: { 'blocked agent': 2, trap: 1 } });
 });
 
+test('stats({ reset: true }) returns the counts and starts from zero', () => {
+  const mw = botDefector();
+  mw(req('1.1.1.1'), res());
+  mw(req('1.1.1.2', 'curl/8'), res());
+  assert.deepEqual(mw.stats({ reset: true }), { allowed: 1, blocked: 1, reasons: { 'blocked agent': 1 } });
+  assert.deepEqual(mw.stats(), { allowed: 0, blocked: 0, reasons: {} });
+  mw(req('1.1.1.3'), res());
+  assert.deepEqual(mw.stats(), { allowed: 1, blocked: 0, reasons: {} });
+});
+
 test('requireBrowserHeaders blocks requests without Accept/Accept-Language', () => {
   const mw = botDefector({ requireBrowserHeaders: true });
   const browser = { accept: 'text/html', 'accept-language': 'en-US' };

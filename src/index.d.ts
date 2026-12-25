@@ -52,7 +52,7 @@ export interface BotDefector {
   setIpLists(lists: { allowIps?: string[]; blockIps?: string[] }): void;
   /** Current bans; until is ms since epoch; reason is the trap, 'banned: kept going after 429', or the one given to ban(). */
   bans(): { ip: string; until: number; reason: string }[];
-  stats(): Stats;
+  stats(options?: { reset?: boolean }): Stats;
 }
 
 export function botDefector(options?: Options): BotDefector;
