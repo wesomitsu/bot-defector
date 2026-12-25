@@ -67,7 +67,7 @@ The returned middleware also has:
 - `unban(ip)`: lifts a ban
 - `setIpLists({ allowIps, blockIps })`: replaces either list while the server runs (a list left out is kept)
 - `bans()`: current bans as `[{ ip, until, reason }]` (`until` in ms since epoch; `reason` like `trap: /.env`), e.g. for an admin page
-- `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`
+- `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`; `stats({ reset: true })` returns them and starts counting again from zero, e.g. to log blocks per minute
 
 With `rateLimit: { limit: 120, windowMs: 60_000, headers: true }`, each checked
 response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`
