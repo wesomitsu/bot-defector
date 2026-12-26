@@ -1,11 +1,13 @@
 import { ipMatcher, parseIp } from './ip.js';
 import { createRateLimiter } from './rate-limit.js';
 import { checkUserAgent } from './user-agent.js';
+import { BOT_DOMAINS, claimedBot, verifyBot } from './verify-bot.js';
 
 export { checkUserAgent, BAD_AGENTS, GOOD_AGENTS } from './user-agent.js';
 export { ipMatcher, parseIp } from './ip.js';
 export { createRateLimiter } from './rate-limit.js';
 export { loadIpList, parseIpList } from './list.js';
+export { BOT_DOMAINS, claimedBot, verifyBot } from './verify-bot.js';
 
 // The client IP. Only reads X-Forwarded-For when trustProxy is on, because
 // anyone can send that header when there's no proxy in front of you.
@@ -98,7 +100,36 @@ export function botDefector(options = {}) {
     // A client is forgotten once as long as its last ban has passed since it ended.
     banGrowth = 1,
     maxBanMs = 7 * 24 * 60 * 60_000,
+    // Confirm that a client claiming to be Googlebot, Bingbot... comes from that
+    // search engine (reverse + forward DNS) and block it otherwise. true, or
+    // { domains, reverse, lookup, cacheMs } to change the bots or the resolver.
+    verifyBots = false,
   } = options;
+  const verifyOpts = verifyBots === true ? {} : verifyBots || null;
+  const botDomains = verifyOpts?.domains ?? BOT_DOMAINS;
+  const verifyCacheMs = verifyOpts?.cacheMs ?? 24 * 60 * 60_000;
+  // `${bot} ${ip}` -> { ok, at } for finished lookups, or a Promise while one runs.
+  const verified = new Map();
+  const verifyKey = (req, ip) => {
+    const bot = claimedBot(req.headers?.['user-agent'], botDomains);
+    return bot ? { bot, key: `${bot} ${ip}` } : null;
+  };
+  // Starts (or reuses) the lookup for a request that claims to be a known bot.
+  // Returns a Promise to wait for, or null when there's nothing to wait for.
+  const pendingVerify = (req) => {
+    if (!verifyOpts) return null;
+    const ip = clientIp(req, trustProxy);
+    const claim = verifyKey(req, ip);
+    if (!claim) return null;
+    const cached = verified.get(claim.key);
+    if (cached instanceof Promise) return cached;
+    if (cached && Date.now() - cached.at < verifyCacheMs) return null;
+    const p = verifyBot(ip, claim.bot, { ...verifyOpts, domains: botDomains }).then((ok) => {
+      verified.set(claim.key, { ok, at: Date.now() });
+    });
+    verified.set(claim.key, p);
+    return p;
+  };
 
   // The key bans and the rate limit use for an IP.
   function clientKey(ip) {
@@ -181,6 +212,7 @@ export function botDefector(options = {}) {
     const t = Date.now();
     for (const [key, until] of banned) if (until <= t) { banned.delete(key); banIps.delete(key); }
     for (const [key, o] of offences) if (o.forgetAt <= t) offences.delete(key);
+    for (const [key, v] of verified) if (!(v instanceof Promise) && t - v.at >= verifyCacheMs) verified.delete(key);
   }, rateLimit?.windowMs ?? 60_000).unref();
 
   // Returns null to let the request through, or { ip, status, reason, retryAfterMs }.
@@ -195,6 +227,13 @@ export function botDefector(options = {}) {
     if (isTrap(req.url ?? '')) {
       const reason = `trap: ${String(req.url).split('?')[0]}`;
       return { ip, status: 403, reason, retryAfterMs: autoBan(ip, key, reason, req) };
+    }
+    // A known bot's name from an address that isn't the bot's. Until a lookup
+    // has finished (check() called on its own), the request is let through.
+    if (verifyOpts) {
+      const claim = verifyKey(req, ip);
+      const v = claim && verified.get(claim.key);
+      if (v && !(v instanceof Promise) && !v.ok) return { ip, status: 403, reason: `fake bot: ${claim.bot}` };
     }
     if (userAgents) {
       const ua = checkUserAgent(req.headers?.['user-agent'], userAgents === true ? {} : userAgents);
@@ -235,6 +274,15 @@ export function botDefector(options = {}) {
   let stats = { allowed: 0, blocked: 0, reasons: {} };
 
   function middleware(req, res, next = () => {}) {
+    // Requests claiming to be a search engine wait for its DNS check first.
+    if (!skip?.(req)) {
+      const wait = pendingVerify(req);
+      if (wait) return void wait.then(() => run(req, res, next));
+    }
+    run(req, res, next);
+  }
+
+  function run(req, res, next) {
     const verdict = check(req);
     const hit = hitFor.get(req);
     if (hit && !dryRun) {
