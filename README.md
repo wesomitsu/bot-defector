@@ -45,6 +45,7 @@ botDefector({
   blockIps: ['203.0.113.0/24'],      // always blocked
   trustProxy: false,                 // true (or the number of proxies, a header like 'cf-connecting-ip', or the proxies' IP ranges) behind Nginx, Cloudflare, a load balancer...
   userAgents: true,                  // false to skip, or { block: [...], allow: [...] } to use your own lists
+  verifyBots: false,                 // true: block a "Googlebot" or "bingbot" that isn't from Google or Bing (DNS check)
   rateLimit: { limit: 120, windowMs: 60_000 }, // false to turn off
   requireBrowserHeaders: false,      // true: block requests without Accept + Accept-Language (not for APIs)
   traps: ['/wp-login.php', '/.env'], // [] to turn off; a RegExp like /\.php$/ matches the path
@@ -104,6 +105,20 @@ Uptime monitors often use `curl` and would be blocked as bots; `skip` lets their
 On a site that doesn't run PHP, any `.php` request is a scanner. A RegExp in
 `traps` is tested against the decoded, lowercased path without the query string,
 so `traps: [/\.php$/, '/.env']` bans for `/old/setup.PHP?x=1` too.
+
+## Fake search engine bots
+
+Search engines are let through by their user agent, and anyone can send
+`Googlebot` in theirs. With `verifyBots: true`, a request that claims to be
+Googlebot, Bingbot, Applebot, YandexBot or Baiduspider is checked the way the
+search engines recommend: the IP's reverse DNS name must end in the engine's
+domain (like `.googlebot.com`) and that name must resolve back to the same IP.
+If it doesn't, the request gets `403` with reason `fake bot: googlebot`.
+
+The first request from each IP waits for the lookup; the result is cached for a
+day (`verifyBots: { cacheMs }` to change). `check(req)` on its own doesn't wait,
+so it only reports a fake once the middleware has looked that IP up.
+`verifyBots: { domains: { ...BOT_DOMAINS, mybot: ['.example.com'] } }` adds your own.
 
 ## Trying it out safely
 

@@ -19,6 +19,12 @@ export interface Options {
   /** Number of proxies in front of the app (true = 1), read from X-Forwarded-For; or a header name ('cf-connecting-ip', 'forwarded'); or the proxies' IPs/CIDR ranges. */
   trustProxy?: boolean | number | string | string[];
   userAgents?: boolean | { block?: string[]; allow?: string[] };
+  verifyBots?: boolean | {
+    domains?: Record<string, string[]>;
+    reverse?: (ip: string) => Promise<string[]>;
+    lookup?: (host: string, options: { all: true }) => Promise<{ address: string }[]>;
+    cacheMs?: number;
+  };
   /** headers: true sends RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. */
   rateLimit?: false | { limit?: number; windowMs?: number; headers?: boolean };
   requireBrowserHeaders?: boolean;
@@ -72,3 +78,14 @@ export function createRateLimiter(options?: { limit?: number; windowMs?: number;
 };
 export function parseIpList(text: string): string[];
 export function loadIpList(path: string): string[];
+export const BOT_DOMAINS: Record<string, string[]>;
+export function claimedBot(ua: string | undefined, domains?: Record<string, string[]>): string | null;
+export function verifyBot(
+  ip: string,
+  bot: string,
+  options?: {
+    domains?: Record<string, string[]>;
+    reverse?: (ip: string) => Promise<string[]>;
+    lookup?: (host: string, options: { all: true }) => Promise<{ address: string }[]>;
+  },
+): Promise<boolean>;
