@@ -24,6 +24,8 @@ export interface Options {
     reverse?: (ip: string) => Promise<string[]>;
     lookup?: (host: string, options: { all: true }) => Promise<{ address: string }[]>;
     cacheMs?: number;
+    /** A DNS check that takes longer than this counts as not verified (default 5000). */
+    timeoutMs?: number;
   };
   /** headers: true sends RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. */
   rateLimit?: false | { limit?: number; windowMs?: number; headers?: boolean };
@@ -87,5 +89,6 @@ export function verifyBot(
     domains?: Record<string, string[]>;
     reverse?: (ip: string) => Promise<string[]>;
     lookup?: (host: string, options: { all: true }) => Promise<{ address: string }[]>;
+    timeoutMs?: number;
   },
 ): Promise<boolean>;

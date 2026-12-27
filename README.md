@@ -116,7 +116,10 @@ domain (like `.googlebot.com`) and that name must resolve back to the same IP.
 If it doesn't, the request gets `403` with reason `fake bot: googlebot`.
 
 The first request from each IP waits for the lookup; the result is cached for a
-day (`verifyBots: { cacheMs }` to change). `check(req)` on its own doesn't wait,
+day (`verifyBots: { cacheMs }` to change). The reverse DNS name is served by
+whoever owns the IP, so a fake bot could make the lookup hang and hold its
+requests open; a check that takes longer than 5 seconds counts as not verified
+(`verifyBots: { timeoutMs }` to change). `check(req)` on its own doesn't wait,
 so it only reports a fake once the middleware has looked that IP up.
 `verifyBots: { domains: { ...BOT_DOMAINS, mybot: ['.example.com'] } }` adds your own.
 
