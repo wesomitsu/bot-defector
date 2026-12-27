@@ -21,9 +21,21 @@ const sameIp = (a, b) => a.replace(/^::ffff:/i, '').toLowerCase() === b.replace(
 
 // Resolves true when ip reverse-resolves to a host under one of the bot's
 // domains and that host resolves forward to the same ip. Lookup errors count as not verified.
-export async function verifyBot(ip, bot, { domains = BOT_DOMAINS, reverse = dns.reverse, lookup = dns.lookup } = {}) {
+// The reverse name is served by whoever owns the IP, so a fake bot could make it
+// hang and hold its requests open; a check that takes longer than timeoutMs fails.
+export async function verifyBot(ip, bot, { domains = BOT_DOMAINS, reverse = dns.reverse, lookup = dns.lookup, timeoutMs = 5000 } = {}) {
   const suffixes = domains[bot];
   if (!suffixes) return false;
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs, false); });
+  try {
+    return await Promise.race([lookupBot(ip, suffixes, reverse, lookup), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function lookupBot(ip, suffixes, reverse, lookup) {
   try {
     const hosts = await reverse(ip.replace(/^::ffff:/i, ''));
     for (const host of hosts) {

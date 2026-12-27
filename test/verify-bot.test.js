@@ -62,3 +62,17 @@ test('without verifyBots a Googlebot user agent is not checked', async () => {
   const mw = botDefector({ rateLimit: false });
   assert.deepEqual(await send(mw, req('198.51.100.2', GOOGLEBOT)), { next: true });
 });
+
+test('verifyBot fails a DNS check that takes longer than timeoutMs', async () => {
+  const slow = { reverse: () => new Promise(() => {}), lookup: resolver.lookup };
+  const start = Date.now();
+  assert.equal(await verifyBot('66.249.66.1', 'googlebot', { ...slow, timeoutMs: 50 }), false);
+  assert.ok(Date.now() - start < 1000);
+  assert.equal(await verifyBot('66.249.66.1', 'googlebot', { ...resolver, timeoutMs: 50 }), true);
+});
+
+test('a request from a bot whose DNS hangs is blocked after the timeout', async () => {
+  const mw = botDefector({ rateLimit: false, verifyBots: { reverse: () => new Promise(() => {}), lookup: resolver.lookup, timeoutMs: 50 } });
+  const out = await send(mw, req('192.0.2.9', GOOGLEBOT));
+  assert.equal(out.statusCode, 403);
+});
