@@ -64,7 +64,7 @@ botDefector({
 
 The returned middleware also has:
 - `check(req)`: returns `null` or the verdict, without sending a response
-- `ban(ip, ms = banMs, reason = 'manual')`: bans an IP yourself, e.g. after too many failed logins
+- `ban(ip, ms = banMs, reason = 'manual')`: bans an IP yourself, e.g. after too many failed logins; `ms = Infinity` bans it until `unban()` or a restart (its `403` then has no `Retry-After`)
 - `unban(ip)`: lifts a ban
 - `setIpLists({ allowIps, blockIps })`: replaces either list while the server runs (a list left out is kept)
 - `bans()`: current bans as `[{ ip, until, reason }]` (`until` in ms since epoch; `reason` like `trap: /.env`), e.g. for an admin page
@@ -214,9 +214,9 @@ another prefix length (e.g. `56`), or `false` to count each address on its own.
   restarts, save `bans()` on shutdown (or each ban as it happens, from `onBan`) and replay them with `ban()`:
 
 ```js
-writeFileSync('bans.json', JSON.stringify(defend.bans()));
+writeFileSync('bans.json', JSON.stringify(defend.bans())); // a permanent ban's until is saved as null
 // on start:
-for (const { ip, until, reason } of JSON.parse(readFileSync('bans.json', 'utf8'))) defend.ban(ip, until - Date.now(), reason);
+for (const { ip, until, reason } of JSON.parse(readFileSync('bans.json', 'utf8'))) defend.ban(ip, (until ?? Infinity) - Date.now(), reason);
 ```
 
 ## TypeScript

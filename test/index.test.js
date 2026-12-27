@@ -440,3 +440,15 @@ test('without banGrowth every automatic ban lasts banMs', () => {
     mw.unban('6.6.6.8');
   }
 });
+
+test('ban(ip, Infinity) lasts until unban and sends no Retry-After', () => {
+  const mw = botDefector();
+  mw.ban('198.51.100.30', Infinity, 'abuse');
+  const r = res();
+  mw(req('198.51.100.30'), r);
+  assert.equal(r.statusCode, 403);
+  assert.equal(r.headers['retry-after'], undefined);
+  assert.deepEqual(mw.bans(), [{ ip: '198.51.100.30', reason: 'abuse', until: Infinity }]);
+  mw.unban('198.51.100.30');
+  assert.equal(mw.check(req('198.51.100.30')), null);
+});

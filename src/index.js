@@ -301,7 +301,8 @@ export function botDefector(options = {}) {
     stats.reasons[kind] = (stats.reasons[kind] ?? 0) + 1;
     onBlock(verdict, req);
     if (dryRun) return next();
-    if (verdict.retryAfterMs) res.setHeader('Retry-After', Math.ceil(verdict.retryAfterMs / 1000));
+    // A permanent ban (ban(ip, Infinity)) has no time to come back at.
+    if (verdict.retryAfterMs && Number.isFinite(verdict.retryAfterMs)) res.setHeader('Retry-After', Math.ceil(verdict.retryAfterMs / 1000));
     if (respond) return respond(verdict, req, res);
     res.statusCode = verdict.status;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
