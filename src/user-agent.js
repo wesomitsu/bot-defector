@@ -6,7 +6,7 @@ export const BAD_AGENTS = [
   'ahrefsbot', 'mj12bot', 'dotbot', 'petalbot', 'bytespider', 'gptbot', 'ccbot',
   // Crawlers that collect pages for AI models.
   'claudebot', 'anthropic-ai', 'perplexitybot', 'meta-externalagent', 'amazonbot', 'diffbot',
-  'imagesiftbot', 'omgilibot', 'cohere-ai',
+  'imagesiftbot', 'omgilibot', 'cohere-ai', 'ai2bot', 'img2dataset', 'timpibot', 'pangubot', 'friendlycrawler',
 ];
 
 // Search engines and link previews you usually want to let through.
