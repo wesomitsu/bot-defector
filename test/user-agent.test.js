@@ -32,4 +32,9 @@ test('flags AI crawlers', () => {
   assert.equal(checkUserAgent(claude).reason, 'blocked agent: claudebot');
   assert.equal(checkUserAgent('Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)').bot, true);
   assert.equal(checkUserAgent('meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)').bot, true);
+  assert.equal(checkUserAgent('Mozilla/5.0 (compatible) AI2Bot (+https://www.allenai.org/crawler)').reason, 'blocked agent: ai2bot');
+  assert.equal(checkUserAgent('img2dataset/1.45 (+https://github.com/rom1504/img2dataset)').bot, true);
+  assert.equal(checkUserAgent('Timpibot/0.8 (+http://www.timpi.io)').bot, true);
+  assert.equal(checkUserAgent('Mozilla/5.0 (compatible; PanguBot/1.0)').bot, true);
+  assert.equal(checkUserAgent('Mozilla/5.0 (compatible; FriendlyCrawler/1.0)').bot, true);
 });
