@@ -110,7 +110,7 @@ so `traps: [/\.php$/, '/.env']` bans for `/old/setup.PHP?x=1` too.
 
 Search engines are let through by their user agent, and anyone can send
 `Googlebot` in theirs. With `verifyBots: true`, a request that claims to be
-Googlebot, Bingbot, Applebot, YandexBot or Baiduspider is checked the way the
+Googlebot, Bingbot, Applebot, YandexBot, Baiduspider or Yahoo's Slurp is checked the way the
 search engines recommend: the IP's reverse DNS name must end in the engine's
 domain (like `.googlebot.com`) and that name must resolve back to the same IP.
 If it doesn't, the request gets `403` with reason `fake bot: googlebot`.

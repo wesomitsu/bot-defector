@@ -9,6 +9,8 @@ export const BOT_DOMAINS = {
   applebot: ['.applebot.apple.com'],
   yandexbot: ['.yandex.ru', '.yandex.net', '.yandex.com'],
   baiduspider: ['.baidu.com', '.baidu.jp'],
+  // Yahoo's crawler, let through as "Slurp" by the default user agent lists.
+  slurp: ['.crawl.yahoo.net'],
 };
 
 // The verifiable bot a User-Agent claims to be, or null.

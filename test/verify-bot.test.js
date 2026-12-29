@@ -26,6 +26,7 @@ function send(mw, r) {
 test('claimedBot names the search engine a user agent claims to be', () => {
   assert.equal(claimedBot(GOOGLEBOT), 'googlebot');
   assert.equal(claimedBot('Mozilla/5.0 (compatible; bingbot/2.0)'), 'bingbot');
+  assert.equal(claimedBot('Mozilla/5.0 (compatible; Yahoo! Slurp; http://help.yahoo.com/help/us/ysearch/slurp)'), 'slurp');
   assert.equal(claimedBot('Mozilla/5.0 Chrome/141'), null);
 });
 
@@ -75,4 +76,13 @@ test('a request from a bot whose DNS hangs is blocked after the timeout', async 
   const mw = botDefector({ rateLimit: false, verifyBots: { reverse: () => new Promise(() => {}), lookup: resolver.lookup, timeoutMs: 50 } });
   const out = await send(mw, req('192.0.2.9', GOOGLEBOT));
   assert.equal(out.statusCode, 403);
+});
+
+test('verifyBot checks Yahoo Slurp against crawl.yahoo.net', async () => {
+  const yahoo = {
+    reverse: async (ip) => ({ '74.6.168.1': ['b1.crawl.yahoo.net'], '203.0.113.7': ['slurp.example.net'] })[ip] ?? [],
+    lookup: async (host) => (host === 'b1.crawl.yahoo.net' ? [{ address: '74.6.168.1' }] : []),
+  };
+  assert.equal(await verifyBot('74.6.168.1', 'slurp', yahoo), true);
+  assert.equal(await verifyBot('203.0.113.7', 'slurp', yahoo), false);
 });
