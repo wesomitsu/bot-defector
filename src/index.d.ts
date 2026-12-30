@@ -55,7 +55,8 @@ export interface BotDefector {
   check(req: IncomingMessage): Verdict | null;
   /** reason (default 'manual') is kept for bans(). */
   ban(ip: string, ms?: number, reason?: string): void;
-  unban(ip: string): boolean;
+  /** forget: also drop the client's earlier bans, so banGrowth starts again from banMs. */
+  unban(ip: string, options?: { forget?: boolean }): boolean;
   /** Replaces the allow and/or block lists; a list left out is kept. Throws on an invalid entry without changing anything. */
   setIpLists(lists: { allowIps?: string[]; blockIps?: string[] }): void;
   /** Current bans; until is ms since epoch; reason is the trap, 'banned: kept going after 429', or the one given to ban(). */

@@ -326,7 +326,13 @@ export function botDefector(options = {}) {
     allowed = nextAllowed;
     blocked = nextBlocked;
   };
-  middleware.unban = (ip) => banIps.delete(clientKey(ip)) && banned.delete(clientKey(ip));
+  // unban(ip, { forget: true }) also drops the client's earlier bans, so with
+  // banGrowth a ban made by mistake doesn't make its next one longer.
+  middleware.unban = (ip, { forget = false } = {}) => {
+    const key = clientKey(ip);
+    const forgot = forget && offences.delete(key);
+    return (banIps.delete(key) && banned.delete(key)) || forgot;
+  };
   // Current bans as [{ ip, until, reason }] (until in ms since epoch), e.g. to save on shutdown.
   middleware.bans = () => {
     const t = Date.now();
