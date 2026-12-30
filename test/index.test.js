@@ -433,6 +433,16 @@ test('banGrowth makes repeat automatic bans longer, up to maxBanMs', () => {
   assert.equal(mw.check(req('6.6.6.7', CHROME, {}, '/.env')).retryAfterMs, 1000);
 });
 
+test('unban(ip, { forget: true }) restarts banGrowth from banMs', () => {
+  const mw = botDefector({ banMs: 1000, banGrowth: 3 });
+  assert.equal(mw.check(req('6.6.7.1', CHROME, {}, '/.env')).retryAfterMs, 1000);
+  assert.ok(mw.unban('6.6.7.1', { forget: true }));
+  assert.equal(mw.check(req('6.6.7.1', CHROME, {}, '/.env')).retryAfterMs, 1000);
+  mw.unban('6.6.7.1');
+  assert.equal(mw.check(req('6.6.7.1', CHROME, {}, '/.env')).retryAfterMs, 3000);
+  assert.equal(mw.unban('6.6.7.2', { forget: true }), false);
+});
+
 test('without banGrowth every automatic ban lasts banMs', () => {
   const mw = botDefector({ banMs: 1000 });
   for (let i = 0; i < 3; i++) {

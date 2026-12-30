@@ -65,7 +65,7 @@ botDefector({
 The returned middleware also has:
 - `check(req)`: returns `null` or the verdict, without sending a response
 - `ban(ip, ms = banMs, reason = 'manual')`: bans an IP yourself, e.g. after too many failed logins; `ms = Infinity` bans it until `unban()` or a restart (its `403` then has no `Retry-After`)
-- `unban(ip)`: lifts a ban
+- `unban(ip)`: lifts a ban; `unban(ip, { forget: true })` also forgets the client's earlier bans, so with `banGrowth` a mistaken ban doesn't make its next one longer
 - `setIpLists({ allowIps, blockIps })`: replaces either list while the server runs (a list left out is kept)
 - `bans()`: current bans as `[{ ip, until, reason }]` (`until` in ms since epoch; `reason` like `trap: /.env`), e.g. for an admin page
 - `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`; `stats({ reset: true })` returns them and starts counting again from zero, e.g. to log blocks per minute
