@@ -333,6 +333,21 @@ export function botDefector(options = {}) {
     const forgot = forget && offences.delete(key);
     return (banIps.delete(key) && banned.delete(key)) || forgot;
   };
+  // Puts back a list from bans(), e.g. read from a file on startup. JSON turns a
+  // permanent ban's until (Infinity) into null, so null counts as permanent too.
+  // Bans that already ended are skipped. Returns how many were restored.
+  middleware.restoreBans = (list = []) => {
+    const t = Date.now();
+    let n = 0;
+    for (const b of list) {
+      if (!b?.ip) continue;
+      const until = b.until == null ? Infinity : Number(b.until);
+      if (!(until > t)) continue;
+      setBan(b.ip, clientKey(b.ip), until, String(b.reason ?? 'manual'));
+      n++;
+    }
+    return n;
+  };
   // Current bans as [{ ip, until, reason }] (until in ms since epoch), e.g. to save on shutdown.
   middleware.bans = () => {
     const t = Date.now();
