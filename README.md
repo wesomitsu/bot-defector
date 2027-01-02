@@ -68,6 +68,7 @@ The returned middleware also has:
 - `unban(ip)`: lifts a ban; `unban(ip, { forget: true })` also forgets the client's earlier bans, so with `banGrowth` a mistaken ban doesn't make its next one longer
 - `setIpLists({ allowIps, blockIps })`: replaces either list while the server runs (a list left out is kept)
 - `bans()`: current bans as `[{ ip, until, reason }]` (`until` in ms since epoch; `reason` like `trap: /.env`), e.g. for an admin page
+- `restoreBans(list)`: puts back a list saved from `bans()` (e.g. as JSON on shutdown) and returns how many it restored; bans that already ended are skipped, and a permanent ban, whose `until` JSON turns into `null`, stays permanent
 - `stats()`: counts so far, like `{ allowed: 120, blocked: 7, reasons: { 'blocked agent': 5, trap: 2 } }`; `stats({ reset: true })` returns them and starts counting again from zero, e.g. to log blocks per minute
 
 With `rateLimit: { limit: 120, windowMs: 60_000, headers: true }`, each checked

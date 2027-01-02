@@ -61,6 +61,8 @@ export interface BotDefector {
   setIpLists(lists: { allowIps?: string[]; blockIps?: string[] }): void;
   /** Current bans; until is ms since epoch; reason is the trap, 'banned: kept going after 429', or the one given to ban(). */
   bans(): { ip: string; until: number; reason: string }[];
+  /** Puts back bans saved from bans(); until null (a permanent ban after JSON) is permanent, ended bans are skipped. Returns how many were restored. */
+  restoreBans(list: { ip: string; until: number | null; reason?: string }[]): number;
   stats(options?: { reset?: boolean }): Stats;
 }
 

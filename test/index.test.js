@@ -462,3 +462,17 @@ test('ban(ip, Infinity) lasts until unban and sends no Retry-After', () => {
   mw.unban('198.51.100.30');
   assert.equal(mw.check(req('198.51.100.30')), null);
 });
+
+test('restoreBans() puts back bans saved as JSON, permanent ones included', () => {
+  const mw = botDefector({ rateLimit: false });
+  mw.ban('1.2.3.4', 60_000, 'scraper');
+  mw.ban('5.6.7.8', Infinity);
+  const saved = JSON.parse(JSON.stringify(mw.bans()));
+  const fresh = botDefector({ rateLimit: false });
+  const n = fresh.restoreBans([...saved, { ip: '9.9.9.9', until: Date.now() - 1 }, null]);
+  assert.equal(n, 2);
+  assert.equal(fresh.check(req('1.2.3.4')).reason, 'banned');
+  assert.equal(fresh.check(req('5.6.7.8')).retryAfterMs, Infinity);
+  assert.equal(fresh.check(req('9.9.9.9')), null);
+  assert.deepEqual(fresh.bans().map((b) => [b.ip, b.reason]), [['1.2.3.4', 'scraper'], ['5.6.7.8', 'manual']]);
+});
